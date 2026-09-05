@@ -1,0 +1,26 @@
+node_modules
+dist
+dist-ssr
+coverage
+
+.git
+.gitignore
+
+Dockerfile*
+compose*.yaml
+docker-compose*.yml
+.dockerignore
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+.vscode
+.idea
+.DS_Store
+
+# Never bake local/secret env files into an image. Production builds accept
+# VITE_* values via --build-arg instead (see Dockerfile.prod).
+.env
+.env.local
+.env.*.local
