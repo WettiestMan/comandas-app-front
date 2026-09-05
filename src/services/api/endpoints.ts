@@ -1,0 +1,21 @@
+export const API_ENDPOINTS = {
+  auth: {
+    login: '/auth/login',
+    logout: '/auth/logout',
+    me: '/auth/me',
+    forgotPassword: '/auth/forgot-password',
+    resetPassword: '/auth/reset-password',
+  },
+  dashboard: '/dashboard',
+  tables: '/tables',
+  orders: '/orders',
+  kitchen: '/kitchen',
+  inventory: '/inventory',
+  products: '/products',
+  recipes: '/recipes',
+  cashRegister: '/cash-register',
+  sales: '/sales',
+  reports: '/reports',
+  users: '/users',
+  settings: '/settings',
+} as const
