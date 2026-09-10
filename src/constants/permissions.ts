@@ -1,45 +1,35 @@
 /**
  * Granular permission codes, as returned by Laravel (`permissions: string[]`).
  * Prefer these over role names for gating UI — a role is just a bundle of permissions.
+ *
+ * This is the exact, confirmed catalog provided by the backend team (8-role
+ * reference table). Modules that don't yet have a dedicated permission
+ * (Productos, Ventas/historial, Usuarios, Configuración) are gated by
+ * `RoleGuard` (ADMIN-only) instead of a made-up permission string — see
+ * `docs/backend-auth-contract.md` for the pending-decision note.
  */
 export const PERMISSIONS = {
-  DASHBOARD_VIEW: 'dashboard.view',
+  MESAS_VER: 'mesas.ver',
+  MESAS_SESION: 'mesas.sesion',
 
-  TABLES_VIEW: 'tables.view',
-  TABLES_MANAGE: 'tables.manage',
+  CUENTAS_GESTIONAR: 'cuentas.gestionar',
 
-  ORDERS_VIEW: 'orders.view',
-  ORDERS_CREATE: 'orders.create',
-  ORDERS_UPDATE: 'orders.update',
-  ORDERS_CANCEL: 'orders.cancel',
+  COMANDAS_CREAR: 'comandas.crear',
+  COMANDAS_MODIFICAR: 'comandas.modificar',
+  COMANDAS_CANCELAR: 'comandas.cancelar',
 
-  KITCHEN_VIEW: 'kitchen.view',
-  KITCHEN_UPDATE_STATUS: 'kitchen.update_status',
+  KDS_VER: 'kds.ver',
+  KDS_GESTIONAR: 'kds.gestionar',
 
-  INVENTORY_VIEW: 'inventory.view',
-  INVENTORY_MANAGE: 'inventory.manage',
-  INVENTORY_ADJUST: 'inventory.adjust',
+  INVENTARIO_VER: 'inventario.ver',
+  INVENTARIO_AJUSTAR: 'inventario.ajustar',
+  INVENTARIO_RECETAS: 'inventario.recetas',
+  INVENTARIO_MERMAS: 'inventario.mermas',
+  INVENTARIO_COMPRAS: 'inventario.compras',
 
-  PRODUCTS_VIEW: 'products.view',
-  PRODUCTS_MANAGE: 'products.manage',
+  VENTAS_COBRAR: 'ventas.cobrar',
 
-  RECIPES_VIEW: 'recipes.view',
-  RECIPES_MANAGE: 'recipes.manage',
-
-  CASH_VIEW: 'cash.view',
-  CASH_OPEN: 'cash.open',
-  CASH_CLOSE: 'cash.close',
-
-  SALES_VIEW: 'sales.view',
-  SALES_CREATE: 'sales.create',
-
-  REPORTS_VIEW: 'reports.view',
-
-  USERS_VIEW: 'users.view',
-  USERS_MANAGE: 'users.manage',
-
-  SETTINGS_VIEW: 'settings.view',
-  SETTINGS_MANAGE: 'settings.manage',
+  REPORTES_VER: 'reportes.ver',
 } as const
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

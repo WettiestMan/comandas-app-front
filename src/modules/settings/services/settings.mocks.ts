@@ -1,0 +1,880 @@
+import { SettingsValidationError } from '@/utils/errorHandler'
+import { slugify } from '@/utils/slugify'
+import type {
+  Branch,
+  BranchPayload,
+  Dish,
+  DishPayload,
+  FloorTable,
+  FloorTablePayload,
+  GeneralSettings,
+  KitchenArea,
+  KitchenAreaPayload,
+  OrderStatus,
+  OrderStatusPayload,
+  PaymentMethod,
+  PaymentMethodPayload,
+  Reason,
+  ReasonPayload,
+  RestaurantSettings,
+  RestaurantSettingsPayload,
+  ScheduleDay,
+  SettingsListParams,
+  Supply,
+  SupplyPayload,
+  TaxSettings,
+  Warehouse,
+  WarehousePayload,
+  WeeklySchedule,
+  Zone,
+  ZonePayload,
+} from '@/modules/settings/types/settings.types'
+import type { PaginatedResult } from '@/types/pagination.types'
+
+const DELAY_MS = 220
+
+function wait(ms = DELAY_MS): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms)
+  })
+}
+
+function createId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID()}`
+}
+
+function paginate<T>(items: T[], params: SettingsListParams | undefined): PaginatedResult<T> {
+  const page = params?.page && params.page > 0 ? params.page : 1
+  const pageSize = params?.pageSize && params.pageSize > 0 ? params.pageSize : items.length || 10
+  const start = (page - 1) * pageSize
+  const slice = items.slice(start, start + pageSize)
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize) || 1)
+
+  return {
+    items: slice,
+    total: items.length,
+    page,
+    pageSize,
+    totalPages,
+  }
+}
+
+function matchesSearch(haystack: string, search?: string): boolean {
+  if (!search?.trim()) {
+    return true
+  }
+  return haystack.toLowerCase().includes(search.trim().toLowerCase())
+}
+
+const seedRestaurant: RestaurantSettings = {
+  id: 'restaurant-1',
+  commercialName: 'Restaurante Sabores del Perú',
+  legalName: 'Sabores del Perú Gastronomía S.A.C.',
+  taxId: '20601234567',
+  phone: '+51 (01) 445-6789',
+  email: 'contacto@saboresdelperu.pe',
+  address: 'Av. Larco 789, Miraflores, Lima',
+  currency: 'PEN',
+  currencySymbol: 'S/',
+  timezone: 'America/Lima',
+  serviceChargePercent: 0,
+  applyServiceChargeToAllAccounts: false,
+}
+
+const seedBranches: Branch[] = [
+  {
+    id: 'branch-1',
+    name: 'Sede Principal Miraflores',
+    address: 'Av. Larco 789, Miraflores',
+    isPrimary: true,
+    zoneCount: 2,
+    warehouseCount: 3,
+  },
+]
+
+const seedKitchenAreas: KitchenArea[] = [
+  {
+    id: 'area-hot',
+    name: 'Cocina Caliente',
+    slug: 'cocina-caliente',
+    color: 'red',
+    targetTimeMinutes: 15,
+    warningPercent: 70,
+    delayPercent: 100,
+  },
+  {
+    id: 'area-cold',
+    name: 'Cocina Fría',
+    slug: 'cocina-fria',
+    color: 'blue',
+    targetTimeMinutes: 15,
+    warningPercent: 70,
+    delayPercent: 100,
+  },
+  {
+    id: 'area-bar',
+    name: 'Barra',
+    slug: 'barra',
+    color: 'green',
+    targetTimeMinutes: 15,
+    warningPercent: 70,
+    delayPercent: 100,
+  },
+  {
+    id: 'area-dessert',
+    name: 'Postres',
+    slug: 'postres',
+    color: 'orange',
+    targetTimeMinutes: 15,
+    warningPercent: 70,
+    delayPercent: 100,
+  },
+]
+
+const seedDishes: Dish[] = [
+  {
+    id: 'dish-1',
+    name: 'Lomo Saltado Criollo Tradicional',
+    slug: 'lomo-saltado-criollo-tradicional',
+    category: 'Platos Fuertes / Fondos',
+    kitchenAreaId: 'area-hot',
+    salePrice: 48,
+    cost: 18.5,
+    timeMinutes: 15,
+    sku: 'PLT-001',
+    description: 'Lomo de res salteado con cebolla, tomate y papas fritas.',
+    modifiers: ['Término de Cocción', 'Acompañamiento Extra'],
+    allergens: ['Bean Soya'],
+    recipeItemCount: 6,
+  },
+  {
+    id: 'dish-2',
+    name: 'Ceviche Clásico de Corvina',
+    slug: 'ceviche-clasico-de-corvina',
+    category: 'Entradas y Piques',
+    kitchenAreaId: 'area-cold',
+    salePrice: 42,
+    cost: 16,
+    timeMinutes: 12,
+    sku: 'PLT-002',
+    description: 'Corvina marinada en limón sutil con cebolla y ají.',
+    modifiers: ['Nivel de Picante', 'Restricciones de Ingredientes'],
+    allergens: ['Fish Pescado'],
+    recipeItemCount: 3,
+  },
+  {
+    id: 'dish-3',
+    name: 'Pisco Sour Clásico (Catedral)',
+    slug: 'pisco-sour-clasico-catedral',
+    category: 'Bebidas y Coctelería',
+    kitchenAreaId: 'area-bar',
+    salePrice: 28,
+    cost: 8,
+    timeMinutes: 5,
+    sku: 'BEB-001',
+    description: 'Pisco quebranta, jarabe de goma, limón y clara de huevo.',
+    modifiers: [],
+    allergens: ['Egg Huevo'],
+    recipeItemCount: 4,
+  },
+  {
+    id: 'dish-4',
+    name: 'Limonada Natural Fría (1 Litro)',
+    slug: 'limonada-natural-fria-1-litro',
+    category: 'Bebidas y Coctelería',
+    kitchenAreaId: 'area-bar',
+    salePrice: 18,
+    cost: 3.5,
+    timeMinutes: 5,
+    sku: 'BEB-002',
+    description: 'Limonada natural preparada al momento.',
+    modifiers: [],
+    allergens: [],
+    recipeItemCount: 2,
+  },
+]
+
+const seedWarehouses: Warehouse[] = [
+  {
+    id: 'wh-central',
+    name: 'Almacén Central / Despensa',
+    description: 'Almacén principal para recepción de compras y abarrotes',
+    type: 'GENERAL',
+    itemCount: 11,
+  },
+  {
+    id: 'wh-kitchen',
+    name: 'Almacén de Cocina',
+    description: 'Stock de insumos en estaciones de cocina',
+    type: 'COCINA',
+    itemCount: 8,
+  },
+  {
+    id: 'wh-bar',
+    name: 'Almacén de Barra y Licores',
+    description: 'Bebidas, jarabes y frutas para coctelería',
+    type: 'BAR',
+    itemCount: 0,
+  },
+]
+
+const seedSupplies: Supply[] = [
+  { id: 'sup-1', code: 'INS-007', name: 'Arroz Superior Extra', category: 'Abarrotes y Condimentos', unit: 'kg', currentStock: 49.5, minStock: 10, avgCost: 4.1, warehouseId: 'wh-central' },
+  { id: 'sup-2', code: 'INS-004', name: 'Cebolla Roja', category: 'Verduras y Hortalizas', unit: 'kg', currentStock: 39.42, minStock: 8, avgCost: 3.2, warehouseId: 'wh-kitchen' },
+  { id: 'sup-3', code: 'INS-002', name: 'Filete de Corvina Fresca', category: 'Pescados y Mariscos', unit: 'kg', currentStock: 17.46, minStock: 4, avgCost: 35, warehouseId: 'wh-kitchen' },
+  { id: 'sup-4', code: 'INS-011', name: 'Huevos de Granja (Claras)', category: 'Lácteos y Huevos', unit: 'und', currentStock: 120, minStock: 24, avgCost: 0.6, warehouseId: 'wh-central' },
+  { id: 'sup-5', code: 'INS-010', name: 'Jarabe de Goma', category: 'Licores y Bebidas', unit: 'L', currentStock: 15, minStock: 3, avgCost: 8, warehouseId: 'wh-bar' },
+  { id: 'sup-6', code: 'INS-003', name: 'Limón Sutil Peruano', category: 'Verduras y Hortalizas', unit: 'kg', currentStock: 29.7, minStock: 6, avgCost: 5.5, warehouseId: 'wh-kitchen' },
+  { id: 'sup-7', code: 'INS-001', name: 'Lomo Fino de Res', category: 'Carnes y Aves', unit: 'kg', currentStock: 24, minStock: 5, avgCost: 42, warehouseId: 'wh-kitchen' },
+  { id: 'sup-8', code: 'INS-006', name: 'Papa Amarilla / Canchán', category: 'Verduras y Hortalizas', unit: 'kg', currentStock: 59.25, minStock: 15, avgCost: 2.5, warehouseId: 'wh-central' },
+  { id: 'sup-9', code: 'INS-009', name: 'Pisco Quebranta 42°', category: 'Licores y Bebidas', unit: 'L', currentStock: 20, minStock: 4, avgCost: 38, warehouseId: 'wh-bar' },
+  { id: 'sup-10', code: 'INS-008', name: 'Salsa de Soya (Sillau)', category: 'Abarrotes y Condimentos', unit: 'L', currentStock: 14.85, minStock: 3, avgCost: 12, warehouseId: 'wh-central' },
+  { id: 'sup-11', code: 'INS-005', name: 'Tomate Italiano', category: 'Verduras y Hortalizas', unit: 'kg', currentStock: 19.75, minStock: 5, avgCost: 3.8, warehouseId: 'wh-kitchen' },
+]
+
+const seedPaymentMethods: PaymentMethod[] = [
+  { id: 'pay-1', code: 'CASH', name: 'Efectivo (Caja)', description: 'Caja Física', requiresReference: false, allowsChange: true, isActive: true },
+  { id: 'pay-2', code: 'VISA', name: 'Tarjeta Visa', description: 'Pasarela / POS', requiresReference: true, allowsChange: false, isActive: true },
+  { id: 'pay-3', code: 'MC', name: 'Tarjeta Mastercard', description: 'Pasarela / POS', requiresReference: true, allowsChange: false, isActive: true },
+  { id: 'pay-4', code: 'YAPE', name: 'Yape (Digital)', description: 'Billetera Digital', requiresReference: true, allowsChange: false, isActive: true },
+  { id: 'pay-5', code: 'PLIN', name: 'Plin (Digital)', description: 'Billetera Digital', requiresReference: true, allowsChange: false, isActive: false },
+]
+
+const seedTaxes: TaxSettings = {
+  igvPercent: 18,
+  includeTaxInPrices: true,
+  invoicePrefix: 'B001',
+}
+
+const seedReasons: Reason[] = [
+  { id: 'reason-c1', kind: 'cancellation', code: 'ERROR_MESERO', name: 'Error al digitar del mesero', description: 'Se ingresó una orden equivocada en comanda', requiresNote: false, isActive: true },
+  { id: 'reason-c2', kind: 'cancellation', code: 'CAMBIO_CLIENTE', name: 'El comensal cambió de opinión / pedido', description: 'El comensal decidió cancelar y salir del local', requiresNote: false, isActive: true },
+  { id: 'reason-c3', kind: 'cancellation', code: 'DEMORA_EXCESIVA', name: 'Demora excesiva en la preparación', description: 'El pedido superó el tiempo límite de espera', requiresNote: true, isActive: true },
+  { id: 'reason-c4', kind: 'cancellation', code: 'PRODUCTO_AGOTADO', name: 'Insumo o plato agotado en cocina', description: 'No disponible en cocina al procesar pedido', requiresNote: false, isActive: true },
+  { id: 'reason-c5', kind: 'cancellation', code: 'CORTESIA_CASA', name: 'Cortesía o reemplazo administrativo', description: 'Anulación autorizada por supervisor', requiresNote: true, isActive: true },
+  { id: 'reason-w1', kind: 'waste', code: 'PRODUCTO_VENCIDO', name: 'Insumo vencido / Caducado', description: '', requiresNote: false, isActive: true },
+  { id: 'reason-w2', kind: 'waste', code: 'ERROR_PREPARACION', name: 'Error de preparación / Quemado / Exceso de sal', description: '', requiresNote: true, isActive: true },
+  { id: 'reason-w3', kind: 'waste', code: 'DERRAME_ROTURA', name: 'Derrame accidental / Rotura de frasco', description: '', requiresNote: false, isActive: true },
+  { id: 'reason-w4', kind: 'waste', code: 'PRODUCTO_DANADO', name: 'Mal estado al abrir empaque / Dañado por frío', description: '', requiresNote: false, isActive: true },
+  { id: 'reason-w5', kind: 'waste', code: 'DIFERENCIA_CONTEO', name: 'Ajuste por conteo físico de inventario', description: '', requiresNote: true, isActive: true },
+]
+
+const seedOrderStatuses: OrderStatus[] = [
+  { id: 'st-1', name: 'Recibido', color: 'blue', flowOrder: 1, isVisible: true },
+  { id: 'st-2', name: 'En Preparación', color: 'orange', flowOrder: 2, isVisible: true },
+  { id: 'st-3', name: 'Listo', color: 'green', flowOrder: 3, isVisible: true },
+  { id: 'st-4', name: 'Entregado', color: 'slate', flowOrder: 4, isVisible: true },
+  { id: 'st-5', name: 'Cancelado', color: 'red', flowOrder: 5, isVisible: false },
+]
+
+const seedGeneral: GeneralSettings = {
+  systemOnline: true,
+  autoPrintKitchenTickets: true,
+  requireWaiterConfirmation: false,
+  allowNegativeStock: false,
+  defaultPrepTimeMinutes: 15,
+}
+
+const seedZones: Zone[] = [
+  { id: 'zone-1', name: 'Salón Principal', description: 'Área interior junto a la barra', isActive: true },
+  { id: 'zone-2', name: 'Terraza', description: 'Mesas al aire libre', isActive: true },
+]
+
+const seedTables: FloorTable[] = [
+  { id: 'tbl-1', name: 'M1', zoneId: 'zone-1', seats: 4, shape: 'square', posX: 1, posY: 1, isActive: true },
+  { id: 'tbl-2', name: 'M2', zoneId: 'zone-1', seats: 2, shape: 'round', posX: 2, posY: 1, isActive: true },
+  { id: 'tbl-3', name: 'M3', zoneId: 'zone-1', seats: 4, shape: 'square', posX: 3, posY: 1, isActive: true },
+  { id: 'tbl-4', name: 'M4', zoneId: 'zone-1', seats: 6, shape: 'square', posX: 1, posY: 2, isActive: true },
+  { id: 'tbl-5', name: 'M5', zoneId: 'zone-1', seats: 4, shape: 'round', posX: 2, posY: 2, isActive: false },
+  { id: 'tbl-6', name: 'T1', zoneId: 'zone-2', seats: 2, shape: 'round', posX: 1, posY: 1, isActive: true },
+  { id: 'tbl-7', name: 'T2', zoneId: 'zone-2', seats: 4, shape: 'square', posX: 2, posY: 1, isActive: true },
+]
+
+const seedSchedule: ScheduleDay[] = [
+  { weekday: 1, label: 'Lunes', isOpen: true, openTime: '12:00', closeTime: '23:00' },
+  { weekday: 2, label: 'Martes', isOpen: true, openTime: '12:00', closeTime: '23:00' },
+  { weekday: 3, label: 'Miércoles', isOpen: true, openTime: '12:00', closeTime: '23:00' },
+  { weekday: 4, label: 'Jueves', isOpen: true, openTime: '12:00', closeTime: '23:30' },
+  { weekday: 5, label: 'Viernes', isOpen: true, openTime: '12:00', closeTime: '00:00' },
+  { weekday: 6, label: 'Sábado', isOpen: true, openTime: '12:00', closeTime: '00:00' },
+  { weekday: 0, label: 'Domingo', isOpen: true, openTime: '12:00', closeTime: '22:00' },
+]
+
+interface SettingsDb {
+  restaurant: RestaurantSettings
+  branches: Branch[]
+  kitchenAreas: KitchenArea[]
+  dishes: Dish[]
+  warehouses: Warehouse[]
+  supplies: Supply[]
+  paymentMethods: PaymentMethod[]
+  taxes: TaxSettings
+  reasons: Reason[]
+  orderStatuses: OrderStatus[]
+  general: GeneralSettings
+  zones: Zone[]
+  tables: FloorTable[]
+  schedule: ScheduleDay[]
+}
+
+function createDb(): SettingsDb {
+  return structuredClone({
+    restaurant: seedRestaurant,
+    branches: seedBranches,
+    kitchenAreas: seedKitchenAreas,
+    dishes: seedDishes,
+    warehouses: seedWarehouses,
+    supplies: seedSupplies,
+    paymentMethods: seedPaymentMethods,
+    taxes: seedTaxes,
+    reasons: seedReasons,
+    orderStatuses: seedOrderStatuses,
+    general: seedGeneral,
+    zones: seedZones,
+    tables: seedTables,
+    schedule: seedSchedule,
+  })
+}
+
+let db = createDb()
+
+function refreshCounts(): void {
+  for (const warehouse of db.warehouses) {
+    warehouse.itemCount = db.supplies.filter((item) => item.warehouseId === warehouse.id).length
+  }
+  for (const branch of db.branches) {
+    branch.zoneCount = db.zones.length
+    branch.warehouseCount = db.warehouses.length
+  }
+}
+
+export function resetSettingsMocks(): void {
+  db = createDb()
+}
+
+function requireFound<T>(item: T | undefined, message = 'El registro no existe.'): T {
+  if (!item) {
+    throw new SettingsValidationError({ id: message })
+  }
+  return item
+}
+
+export const settingsMockRepository = {
+  async getRestaurant(): Promise<RestaurantSettings> {
+    await wait()
+    return structuredClone(db.restaurant)
+  },
+
+  async updateRestaurant(payload: RestaurantSettingsPayload): Promise<RestaurantSettings> {
+    await wait()
+    const fields: Record<string, string> = {}
+    if (!payload.commercialName.trim()) fields.commercialName = 'El nombre comercial es obligatorio.'
+    if (!payload.legalName.trim()) fields.legalName = 'La razón social es obligatoria.'
+    if (!payload.taxId.trim()) fields.taxId = 'El RUC / ID fiscal es obligatorio.'
+    if (!payload.email.trim()) fields.email = 'El correo es obligatorio.'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) fields.email = 'Ingresa un correo válido.'
+    if (payload.serviceChargePercent < 0 || payload.serviceChargePercent > 100) {
+      fields.serviceChargePercent = 'El cargo por servicio debe estar entre 0 y 100.'
+    }
+    if (Object.keys(fields).length > 0) throw new SettingsValidationError(fields)
+
+    db.restaurant = { ...db.restaurant, ...payload }
+    return structuredClone(db.restaurant)
+  },
+
+  async listBranches(): Promise<Branch[]> {
+    await wait()
+    refreshCounts()
+    return structuredClone(db.branches)
+  },
+
+  async createBranch(payload: BranchPayload): Promise<Branch> {
+    await wait()
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre de la sede es obligatorio.' })
+    const branch: Branch = {
+      id: createId('branch'),
+      name: payload.name.trim(),
+      address: payload.address.trim(),
+      isPrimary: payload.isPrimary,
+      zoneCount: db.zones.length,
+      warehouseCount: db.warehouses.length,
+    }
+    if (branch.isPrimary) {
+      db.branches = db.branches.map((item) => ({ ...item, isPrimary: false }))
+    }
+    db.branches.push(branch)
+    return structuredClone(branch)
+  },
+
+  async updateBranch(id: string, payload: BranchPayload): Promise<Branch> {
+    await wait()
+    const current = requireFound(db.branches.find((item) => item.id === id))
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre de la sede es obligatorio.' })
+    if (payload.isPrimary) {
+      db.branches = db.branches.map((item) => ({ ...item, isPrimary: item.id === id }))
+    }
+    Object.assign(current, { name: payload.name.trim(), address: payload.address.trim(), isPrimary: payload.isPrimary })
+    refreshCounts()
+    return structuredClone(current)
+  },
+
+  async deleteBranch(id: string): Promise<void> {
+    await wait()
+    const current = requireFound(db.branches.find((item) => item.id === id))
+    if (current.isPrimary) {
+      throw new SettingsValidationError({ id: 'No se puede eliminar la sede principal.' })
+    }
+    db.branches = db.branches.filter((item) => item.id !== id)
+  },
+
+  async listKitchenAreas(): Promise<KitchenArea[]> {
+    await wait()
+    return structuredClone(db.kitchenAreas)
+  },
+
+  async createKitchenArea(payload: KitchenAreaPayload): Promise<KitchenArea> {
+    await wait()
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del área es obligatorio.' })
+    const slug = payload.slug.trim() || slugify(payload.name)
+    if (db.kitchenAreas.some((item) => item.slug === slug)) {
+      throw new SettingsValidationError({ slug: 'Ya existe un área con este identificador.' })
+    }
+    const area: KitchenArea = { ...payload, id: createId('area'), name: payload.name.trim(), slug }
+    db.kitchenAreas.push(area)
+    return structuredClone(area)
+  },
+
+  async updateKitchenArea(id: string, payload: KitchenAreaPayload): Promise<KitchenArea> {
+    await wait()
+    const current = requireFound(db.kitchenAreas.find((item) => item.id === id))
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del área es obligatorio.' })
+    const slug = payload.slug.trim() || slugify(payload.name)
+    if (db.kitchenAreas.some((item) => item.slug === slug && item.id !== id)) {
+      throw new SettingsValidationError({ slug: 'Ya existe un área con este identificador.' })
+    }
+    Object.assign(current, { ...payload, name: payload.name.trim(), slug })
+    return structuredClone(current)
+  },
+
+  async deleteKitchenArea(id: string): Promise<void> {
+    await wait()
+    requireFound(db.kitchenAreas.find((item) => item.id === id))
+    if (db.dishes.some((dish) => dish.kitchenAreaId === id)) {
+      throw new SettingsValidationError({ id: 'No se puede eliminar: hay platos asignados a esta área.' })
+    }
+    db.kitchenAreas = db.kitchenAreas.filter((item) => item.id !== id)
+  },
+
+  async listDishes(params?: SettingsListParams): Promise<PaginatedResult<Dish>> {
+    await wait()
+    let items = [...db.dishes]
+    if (params?.search) {
+      items = items.filter((dish) => matchesSearch(`${dish.name} ${dish.category} ${dish.sku}`, params.search))
+    }
+    if (params?.kitchenAreaId) {
+      items = items.filter((dish) => dish.kitchenAreaId === params.kitchenAreaId)
+    }
+    if (params?.category) {
+      items = items.filter((dish) => dish.category === params.category)
+    }
+    const sortBy = params?.sortBy ?? 'name'
+    const dir = params?.sortDir === 'desc' ? -1 : 1
+    items.sort((a, b) => {
+      const left = String(a[sortBy as keyof Dish] ?? '')
+      const right = String(b[sortBy as keyof Dish] ?? '')
+      return left.localeCompare(right, 'es') * dir
+    })
+    return paginate(items, { ...params, pageSize: params?.pageSize ?? 10 })
+  },
+
+  async createDish(payload: DishPayload): Promise<Dish> {
+    await wait()
+    const fields: Record<string, string> = {}
+    if (!payload.name.trim()) fields.name = 'El nombre del plato es obligatorio.'
+    if (payload.salePrice < 0) fields.salePrice = 'El precio no puede ser negativo.'
+    if (payload.timeMinutes <= 0) fields.timeMinutes = 'El tiempo debe ser mayor a 0.'
+    const slug = payload.slug.trim() || slugify(payload.name)
+    if (slug && db.dishes.some((item) => item.slug === slug)) fields.slug = 'Ya existe un plato con este slug.'
+    if (Object.keys(fields).length > 0) throw new SettingsValidationError(fields)
+    const dish: Dish = {
+      ...payload,
+      id: createId('dish'),
+      name: payload.name.trim(),
+      slug,
+      sku: payload.sku.trim(),
+      description: payload.description.trim(),
+      recipeItemCount: payload.recipeItemCount ?? 0,
+    }
+    db.dishes.unshift(dish)
+    return structuredClone(dish)
+  },
+
+  async updateDish(id: string, payload: DishPayload): Promise<Dish> {
+    await wait()
+    const current = requireFound(db.dishes.find((item) => item.id === id))
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del plato es obligatorio.' })
+    const slug = payload.slug.trim() || slugify(payload.name)
+    if (db.dishes.some((item) => item.slug === slug && item.id !== id)) {
+      throw new SettingsValidationError({ slug: 'Ya existe un plato con este slug.' })
+    }
+    Object.assign(current, {
+      ...payload,
+      name: payload.name.trim(),
+      slug,
+      sku: payload.sku.trim(),
+      description: payload.description.trim(),
+      recipeItemCount: payload.recipeItemCount ?? current.recipeItemCount,
+    })
+    return structuredClone(current)
+  },
+
+  async duplicateDish(id: string): Promise<Dish> {
+    await wait()
+    const current = requireFound(db.dishes.find((item) => item.id === id))
+    const copy: Dish = {
+      ...structuredClone(current),
+      id: createId('dish'),
+      name: `${current.name} (copia)`,
+      slug: `${current.slug}-copia-${Date.now().toString(36)}`,
+      sku: current.sku ? `${current.sku}-COPY` : '',
+    }
+    db.dishes.unshift(copy)
+    return structuredClone(copy)
+  },
+
+  async deleteDish(id: string): Promise<void> {
+    await wait()
+    requireFound(db.dishes.find((item) => item.id === id))
+    db.dishes = db.dishes.filter((item) => item.id !== id)
+  },
+
+  async listWarehouses(): Promise<Warehouse[]> {
+    await wait()
+    refreshCounts()
+    return structuredClone(db.warehouses)
+  },
+
+  async createWarehouse(payload: WarehousePayload): Promise<Warehouse> {
+    await wait()
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del almacén es obligatorio.' })
+    const warehouse: Warehouse = { ...payload, id: createId('wh'), name: payload.name.trim(), itemCount: 0 }
+    db.warehouses.push(warehouse)
+    return structuredClone(warehouse)
+  },
+
+  async updateWarehouse(id: string, payload: WarehousePayload): Promise<Warehouse> {
+    await wait()
+    const current = requireFound(db.warehouses.find((item) => item.id === id))
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del almacén es obligatorio.' })
+    Object.assign(current, { ...payload, name: payload.name.trim() })
+    refreshCounts()
+    return structuredClone(current)
+  },
+
+  async deleteWarehouse(id: string): Promise<void> {
+    await wait()
+    requireFound(db.warehouses.find((item) => item.id === id))
+    if (db.supplies.some((item) => item.warehouseId === id)) {
+      throw new SettingsValidationError({ id: 'No se puede eliminar: hay insumos en este almacén.' })
+    }
+    db.warehouses = db.warehouses.filter((item) => item.id !== id)
+  },
+
+  async listSupplies(params?: SettingsListParams): Promise<PaginatedResult<Supply>> {
+    await wait()
+    let items = [...db.supplies]
+    if (params?.search) {
+      items = items.filter((item) => matchesSearch(`${item.code} ${item.name} ${item.category}`, params.search))
+    }
+    if (params?.category) {
+      items = items.filter((item) => item.category === params.category)
+    }
+    if (params?.warehouseId) {
+      items = items.filter((item) => item.warehouseId === params.warehouseId)
+    }
+    const sortBy = params?.sortBy ?? 'name'
+    const dir = params?.sortDir === 'desc' ? -1 : 1
+    items.sort((a, b) => String(a[sortBy as keyof Supply] ?? '').localeCompare(String(b[sortBy as keyof Supply] ?? ''), 'es') * dir)
+    return paginate(items, { ...params, pageSize: params?.pageSize ?? 10 })
+  },
+
+  async createSupply(payload: SupplyPayload): Promise<Supply> {
+    await wait()
+    const fields: Record<string, string> = {}
+    if (!payload.name.trim()) fields.name = 'El nombre del insumo es obligatorio.'
+    if (!payload.code.trim()) fields.code = 'El código es obligatorio.'
+    else if (db.supplies.some((item) => item.code === payload.code.trim())) fields.code = 'Ya existe un insumo con este código.'
+    if (payload.minStock < 0) fields.minStock = 'El stock mínimo no puede ser negativo.'
+    if (payload.avgCost < 0) fields.avgCost = 'El costo no puede ser negativo.'
+    if (Object.keys(fields).length > 0) throw new SettingsValidationError(fields)
+    const supply: Supply = { ...payload, id: createId('sup'), code: payload.code.trim(), name: payload.name.trim() }
+    db.supplies.unshift(supply)
+    refreshCounts()
+    return structuredClone(supply)
+  },
+
+  async updateSupply(id: string, payload: SupplyPayload): Promise<Supply> {
+    await wait()
+    const current = requireFound(db.supplies.find((item) => item.id === id))
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del insumo es obligatorio.' })
+    if (db.supplies.some((item) => item.code === payload.code.trim() && item.id !== id)) {
+      throw new SettingsValidationError({ code: 'Ya existe un insumo con este código.' })
+    }
+    Object.assign(current, { ...payload, code: payload.code.trim(), name: payload.name.trim() })
+    refreshCounts()
+    return structuredClone(current)
+  },
+
+  async deleteSupply(id: string): Promise<void> {
+    await wait()
+    requireFound(db.supplies.find((item) => item.id === id))
+    db.supplies = db.supplies.filter((item) => item.id !== id)
+    refreshCounts()
+  },
+
+  async listPaymentMethods(): Promise<PaymentMethod[]> {
+    await wait()
+    return structuredClone(db.paymentMethods)
+  },
+
+  async createPaymentMethod(payload: PaymentMethodPayload): Promise<PaymentMethod> {
+    await wait()
+    const fields: Record<string, string> = {}
+    if (!payload.name.trim()) fields.name = 'El nombre es obligatorio.'
+    if (!payload.code.trim()) fields.code = 'El código es obligatorio.'
+    else if (db.paymentMethods.some((item) => item.code === payload.code.trim().toUpperCase())) {
+      fields.code = 'Ya existe un método con este código.'
+    }
+    if (Object.keys(fields).length > 0) throw new SettingsValidationError(fields)
+    const method: PaymentMethod = {
+      ...payload,
+      id: createId('pay'),
+      code: payload.code.trim().toUpperCase(),
+      name: payload.name.trim(),
+      description: payload.description.trim(),
+    }
+    db.paymentMethods.push(method)
+    return structuredClone(method)
+  },
+
+  async updatePaymentMethod(id: string, payload: PaymentMethodPayload): Promise<PaymentMethod> {
+    await wait()
+    const current = requireFound(db.paymentMethods.find((item) => item.id === id))
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre es obligatorio.' })
+    Object.assign(current, {
+      ...payload,
+      code: payload.code.trim().toUpperCase(),
+      name: payload.name.trim(),
+      description: payload.description.trim(),
+    })
+    return structuredClone(current)
+  },
+
+  async deletePaymentMethod(id: string): Promise<void> {
+    await wait()
+    requireFound(db.paymentMethods.find((item) => item.id === id))
+    db.paymentMethods = db.paymentMethods.filter((item) => item.id !== id)
+  },
+
+  async getTaxes(): Promise<TaxSettings> {
+    await wait()
+    return structuredClone(db.taxes)
+  },
+
+  async updateTaxes(payload: TaxSettings): Promise<TaxSettings> {
+    await wait()
+    if (payload.igvPercent < 0 || payload.igvPercent > 100) {
+      throw new SettingsValidationError({ igvPercent: 'El IGV debe estar entre 0 y 100.' })
+    }
+    db.taxes = { ...payload, invoicePrefix: payload.invoicePrefix.trim() }
+    return structuredClone(db.taxes)
+  },
+
+  async listReasons(kind?: Reason['kind']): Promise<Reason[]> {
+    await wait()
+    const items = kind ? db.reasons.filter((item) => item.kind === kind) : db.reasons
+    return structuredClone(items)
+  },
+
+  async createReason(payload: ReasonPayload): Promise<Reason> {
+    await wait()
+    const fields: Record<string, string> = {}
+    if (!payload.name.trim()) fields.name = 'El nombre es obligatorio.'
+    if (!payload.code.trim()) fields.code = 'El código es obligatorio.'
+    else if (db.reasons.some((item) => item.code === payload.code.trim().toUpperCase())) {
+      fields.code = 'Ya existe un motivo con este código.'
+    }
+    if (Object.keys(fields).length > 0) throw new SettingsValidationError(fields)
+    const reason: Reason = {
+      ...payload,
+      id: createId('reason'),
+      code: payload.code.trim().toUpperCase(),
+      name: payload.name.trim(),
+      description: payload.description.trim(),
+    }
+    db.reasons.push(reason)
+    return structuredClone(reason)
+  },
+
+  async updateReason(id: string, payload: ReasonPayload): Promise<Reason> {
+    await wait()
+    const current = requireFound(db.reasons.find((item) => item.id === id))
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre es obligatorio.' })
+    Object.assign(current, {
+      ...payload,
+      code: payload.code.trim().toUpperCase(),
+      name: payload.name.trim(),
+      description: payload.description.trim(),
+    })
+    return structuredClone(current)
+  },
+
+  async deleteReason(id: string): Promise<void> {
+    await wait()
+    requireFound(db.reasons.find((item) => item.id === id))
+    db.reasons = db.reasons.filter((item) => item.id !== id)
+  },
+
+  async listOrderStatuses(): Promise<OrderStatus[]> {
+    await wait()
+    return structuredClone([...db.orderStatuses].sort((a, b) => a.flowOrder - b.flowOrder))
+  },
+
+  async createOrderStatus(payload: OrderStatusPayload): Promise<OrderStatus> {
+    await wait()
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del estado es obligatorio.' })
+    const nextOrder = db.orderStatuses.reduce((max, item) => Math.max(max, item.flowOrder), 0) + 1
+    const status: OrderStatus = {
+      id: createId('st'),
+      name: payload.name.trim(),
+      color: payload.color,
+      flowOrder: payload.flowOrder ?? nextOrder,
+      isVisible: payload.isVisible,
+    }
+    db.orderStatuses.push(status)
+    return structuredClone(status)
+  },
+
+  async updateOrderStatus(id: string, payload: OrderStatusPayload): Promise<OrderStatus> {
+    await wait()
+    const current = requireFound(db.orderStatuses.find((item) => item.id === id))
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del estado es obligatorio.' })
+    Object.assign(current, { name: payload.name.trim(), color: payload.color, isVisible: payload.isVisible })
+    if (payload.flowOrder !== undefined) current.flowOrder = payload.flowOrder
+    return structuredClone(current)
+  },
+
+  async deleteOrderStatus(id: string): Promise<void> {
+    await wait()
+    requireFound(db.orderStatuses.find((item) => item.id === id))
+    if (db.orderStatuses.length <= 1) {
+      throw new SettingsValidationError({ id: 'Debe existir al menos un estado de pedido.' })
+    }
+    db.orderStatuses = db.orderStatuses.filter((item) => item.id !== id)
+    db.orderStatuses
+      .slice()
+      .sort((a, b) => a.flowOrder - b.flowOrder)
+      .forEach((item, index) => {
+        item.flowOrder = index + 1
+      })
+  },
+
+  async reorderOrderStatuses(ids: string[]): Promise<OrderStatus[]> {
+    await wait()
+    ids.forEach((id, index) => {
+      const current = db.orderStatuses.find((item) => item.id === id)
+      if (current) current.flowOrder = index + 1
+    })
+    return structuredClone([...db.orderStatuses].sort((a, b) => a.flowOrder - b.flowOrder))
+  },
+
+  async getGeneral(): Promise<GeneralSettings> {
+    await wait()
+    return structuredClone(db.general)
+  },
+
+  async updateGeneral(payload: GeneralSettings): Promise<GeneralSettings> {
+    await wait()
+    if (payload.defaultPrepTimeMinutes <= 0) {
+      throw new SettingsValidationError({ defaultPrepTimeMinutes: 'El tiempo por defecto debe ser mayor a 0.' })
+    }
+    db.general = { ...payload }
+    return structuredClone(db.general)
+  },
+
+  async listZones(): Promise<Zone[]> {
+    await wait()
+    return structuredClone(db.zones)
+  },
+
+  async createZone(payload: ZonePayload): Promise<Zone> {
+    await wait()
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del ambiente es obligatorio.' })
+    const zone: Zone = { ...payload, id: createId('zone'), name: payload.name.trim() }
+    db.zones.push(zone)
+    refreshCounts()
+    return structuredClone(zone)
+  },
+
+  async updateZone(id: string, payload: ZonePayload): Promise<Zone> {
+    await wait()
+    const current = requireFound(db.zones.find((item) => item.id === id))
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del ambiente es obligatorio.' })
+    Object.assign(current, { ...payload, name: payload.name.trim() })
+    return structuredClone(current)
+  },
+
+  async deleteZone(id: string): Promise<void> {
+    await wait()
+    requireFound(db.zones.find((item) => item.id === id))
+    db.tables = db.tables.filter((item) => item.zoneId !== id)
+    db.zones = db.zones.filter((item) => item.id !== id)
+    refreshCounts()
+  },
+
+  async listTables(): Promise<FloorTable[]> {
+    await wait()
+    return structuredClone(db.tables)
+  },
+
+  async createTable(payload: FloorTablePayload): Promise<FloorTable> {
+    await wait()
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre de la mesa es obligatorio.' })
+    if (!db.zones.some((zone) => zone.id === payload.zoneId)) {
+      throw new SettingsValidationError({ zoneId: 'Selecciona un ambiente válido.' })
+    }
+    const table: FloorTable = { ...payload, id: createId('tbl'), name: payload.name.trim() }
+    db.tables.push(table)
+    return structuredClone(table)
+  },
+
+  async updateTable(id: string, payload: FloorTablePayload): Promise<FloorTable> {
+    await wait()
+    const current = requireFound(db.tables.find((item) => item.id === id))
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre de la mesa es obligatorio.' })
+    Object.assign(current, { ...payload, name: payload.name.trim() })
+    return structuredClone(current)
+  },
+
+  async deleteTable(id: string): Promise<void> {
+    await wait()
+    requireFound(db.tables.find((item) => item.id === id))
+    db.tables = db.tables.filter((item) => item.id !== id)
+  },
+
+  async getSchedule(): Promise<WeeklySchedule> {
+    await wait()
+    return { days: structuredClone(db.schedule) }
+  },
+
+  async updateSchedule(payload: WeeklySchedule): Promise<WeeklySchedule> {
+    await wait()
+    for (const day of payload.days) {
+      if (day.isOpen && day.openTime >= day.closeTime && day.closeTime !== '00:00') {
+        throw new SettingsValidationError({ [day.weekday]: `Horario inválido para ${day.label}.` })
+      }
+    }
+    db.schedule = structuredClone(payload.days)
+    return { days: structuredClone(db.schedule) }
+  },
+}

@@ -9,24 +9,24 @@ import type { Role } from '@/types/auth.types'
 const ROLE_DEFAULT_ROUTE: Record<RoleCode, string> = {
   [ROLES.ADMIN]: ROUTES.dashboard,
   [ROLES.SUPERVISOR]: ROUTES.dashboard,
-  [ROLES.WAITER]: ROUTES.tables,
-  [ROLES.KITCHEN_HOT]: ROUTES.kitchen,
-  [ROLES.KITCHEN_COLD]: ROUTES.kitchen,
-  [ROLES.BAR]: ROUTES.kitchen,
-  [ROLES.CASHIER]: ROUTES.cashRegister,
-  [ROLES.WAREHOUSE]: ROUTES.inventory,
+  [ROLES.MESERO]: ROUTES.tables,
+  [ROLES.CAJERO]: ROUTES.cash,
+  [ROLES.COCINA_CALIENTE]: ROUTES.kitchen,
+  [ROLES.COCINA_FRIA]: ROUTES.kitchen,
+  [ROLES.BARRA]: ROUTES.kitchen,
+  [ROLES.ALMACEN]: ROUTES.inventory,
 }
 
 /** Priority order used when a user holds more than one role. */
 const ROLE_PRIORITY: RoleCode[] = [
   ROLES.ADMIN,
   ROLES.SUPERVISOR,
-  ROLES.CASHIER,
-  ROLES.WAITER,
-  ROLES.WAREHOUSE,
-  ROLES.KITCHEN_HOT,
-  ROLES.KITCHEN_COLD,
-  ROLES.BAR,
+  ROLES.CAJERO,
+  ROLES.MESERO,
+  ROLES.ALMACEN,
+  ROLES.COCINA_CALIENTE,
+  ROLES.COCINA_FRIA,
+  ROLES.BARRA,
 ]
 
 /**

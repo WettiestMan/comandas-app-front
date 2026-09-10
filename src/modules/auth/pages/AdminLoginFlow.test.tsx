@@ -4,7 +4,6 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers'
 import { AuthGuard } from '@/app/guards/AuthGuard'
-import { PermissionGuard } from '@/app/guards/PermissionGuard'
 import { PERMISSIONS } from '@/constants/permissions'
 import { STORAGE_KEYS } from '@/constants/storageKeys'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
@@ -51,12 +50,7 @@ function renderApp() {
         children: [
           {
             element: <DashboardLayout />,
-            children: [
-              {
-                element: <PermissionGuard permission={PERMISSIONS.DASHBOARD_VIEW} />,
-                children: [{ path: '/dashboard', element: <DashboardPage /> }],
-              },
-            ],
+            children: [{ path: '/dashboard', element: <DashboardPage /> }],
           },
         ],
       },
@@ -91,7 +85,7 @@ describe('Admin login flow (simulated, no backend)', () => {
     const state = useAuthStore.getState()
     expect(state.isAuthenticated).toBe(true)
     expect(state.hasRole('ADMIN')).toBe(true)
-    expect(state.hasPermission('users.manage')).toBe(true)
+    expect(state.hasPermission('reportes.ver')).toBe(true)
     expect(localStorage.getItem(STORAGE_KEYS.accessToken)).toBe('fake-admin-token')
 
     // Sidebar renders every module because the ADMIN mock has all permissions.

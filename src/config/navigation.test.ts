@@ -1,30 +1,50 @@
 import { describe, expect, it } from 'vitest'
-import { filterNavigationByPermissions, navigationConfig } from '@/config/navigation'
+import { filterNavigationForUser, navigationConfig } from '@/config/navigation'
 import { PERMISSIONS } from '@/constants/permissions'
+import { ROLES } from '@/constants/roles'
 
-describe('filterNavigationByPermissions', () => {
+describe('filterNavigationForUser', () => {
   it('hides items the user does not have permission for', () => {
-    const visible = filterNavigationByPermissions(navigationConfig, [PERMISSIONS.DASHBOARD_VIEW])
+    const visible = filterNavigationForUser(navigationConfig, [PERMISSIONS.MESAS_VER], [])
 
-    expect(visible.some((item) => item.key === 'dashboard')).toBe(true)
-    expect(visible.some((item) => item.key === 'users')).toBe(false)
+    expect(visible.some((item) => item.key === 'tables')).toBe(true)
+    expect(visible.some((item) => item.key === 'inventory')).toBe(false)
   })
 
   it('shows an item once the required permission is granted', () => {
-    const visible = filterNavigationByPermissions(navigationConfig, [
-      PERMISSIONS.DASHBOARD_VIEW,
-      PERMISSIONS.USERS_VIEW,
-    ])
+    const visible = filterNavigationForUser(
+      navigationConfig,
+      [PERMISSIONS.MESAS_VER, PERMISSIONS.INVENTARIO_VER],
+      [],
+    )
+
+    expect(visible.some((item) => item.key === 'inventory')).toBe(true)
+  })
+
+  it('hides role-gated items (no dedicated permission yet) for non-matching roles', () => {
+    const visible = filterNavigationForUser(navigationConfig, Object.values(PERMISSIONS), [ROLES.MESERO])
+
+    expect(visible.some((item) => item.key === 'users')).toBe(false)
+    expect(visible.some((item) => item.key === 'settings')).toBe(false)
+  })
+
+  it('shows role-gated items to ADMIN', () => {
+    const visible = filterNavigationForUser(navigationConfig, Object.values(PERMISSIONS), [ROLES.ADMIN])
 
     expect(visible.some((item) => item.key === 'users')).toBe(true)
+    expect(visible.some((item) => item.key === 'settings')).toBe(true)
+  })
+
+  it('always shows the dashboard to any authenticated user regardless of permissions', () => {
+    const visible = filterNavigationForUser(navigationConfig, [], [])
+
+    expect(visible.some((item) => item.key === 'dashboard')).toBe(true)
   })
 
   it('sorts the result by the configured order', () => {
-    const visible = filterNavigationByPermissions(navigationConfig, [
-      PERMISSIONS.SETTINGS_VIEW,
-      PERMISSIONS.DASHBOARD_VIEW,
-    ])
+    const visible = filterNavigationForUser(navigationConfig, Object.values(PERMISSIONS), [ROLES.ADMIN])
 
-    expect(visible.map((item) => item.key)).toEqual(['dashboard', 'settings'])
+    expect(visible[0]?.key).toBe('dashboard')
+    expect(visible[visible.length - 1]?.key).toBe('settings')
   })
 })

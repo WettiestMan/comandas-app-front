@@ -4,7 +4,7 @@ import { useAuthStore } from '@/store/auth.store'
 const session = {
   user: { id: 1, name: 'Admin', email: 'admin@resto.com' },
   roles: [{ id: 1, code: 'ADMIN' as const, name: 'Administrador' }],
-  permissions: ['dashboard.view' as const, 'users.manage' as const],
+  permissions: ['mesas.ver' as const, 'reportes.ver' as const],
   restaurant: null,
   branch: null,
   defaultRoute: '/dashboard',
@@ -16,19 +16,19 @@ describe('auth.store', () => {
   })
 
   it('hasPermission reflects the active session', () => {
-    expect(useAuthStore.getState().hasPermission('dashboard.view')).toBe(false)
+    expect(useAuthStore.getState().hasPermission('mesas.ver')).toBe(false)
 
     useAuthStore.getState().setSession(session)
 
-    expect(useAuthStore.getState().hasPermission('dashboard.view')).toBe(true)
-    expect(useAuthStore.getState().hasPermission('reports.view')).toBe(false)
+    expect(useAuthStore.getState().hasPermission('mesas.ver')).toBe(true)
+    expect(useAuthStore.getState().hasPermission('inventario.ver')).toBe(false)
   })
 
   it('hasRole reflects the active session', () => {
     useAuthStore.getState().setSession(session)
 
     expect(useAuthStore.getState().hasRole('ADMIN')).toBe(true)
-    expect(useAuthStore.getState().hasRole('WAITER')).toBe(false)
+    expect(useAuthStore.getState().hasRole('MESERO')).toBe(false)
   })
 
   it('clearSession wipes user, roles and permissions', () => {

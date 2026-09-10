@@ -5,12 +5,12 @@
 export const ROLES = {
   ADMIN: 'ADMIN',
   SUPERVISOR: 'SUPERVISOR',
-  WAITER: 'WAITER',
-  KITCHEN_HOT: 'KITCHEN_HOT',
-  KITCHEN_COLD: 'KITCHEN_COLD',
-  BAR: 'BAR',
-  CASHIER: 'CASHIER',
-  WAREHOUSE: 'WAREHOUSE',
+  MESERO: 'MESERO',
+  CAJERO: 'CAJERO',
+  COCINA_CALIENTE: 'COCINA_CALIENTE',
+  COCINA_FRIA: 'COCINA_FRIA',
+  BARRA: 'BARRA',
+  ALMACEN: 'ALMACEN',
 } as const
 
 export type RoleCode = (typeof ROLES)[keyof typeof ROLES]
@@ -19,10 +19,10 @@ export type RoleCode = (typeof ROLES)[keyof typeof ROLES]
 export const ROLE_LABELS: Record<RoleCode, string> = {
   ADMIN: 'Administrador',
   SUPERVISOR: 'Supervisor',
-  WAITER: 'Mesero',
-  KITCHEN_HOT: 'Cocina Caliente',
-  KITCHEN_COLD: 'Cocina Fría',
-  BAR: 'Bar',
-  CASHIER: 'Cajero',
-  WAREHOUSE: 'Almacén',
+  MESERO: 'Mesero',
+  CAJERO: 'Cajero',
+  COCINA_CALIENTE: 'Cocina Caliente',
+  COCINA_FRIA: 'Cocina Fría',
+  BARRA: 'Barra',
+  ALMACEN: 'Almacén',
 }

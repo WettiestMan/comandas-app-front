@@ -58,6 +58,10 @@ export function normalizeError(error: unknown): AppError {
     }
   }
 
+  if (error instanceof SettingsValidationError) {
+    return { message: error.message, status: 422 }
+  }
+
   if (error instanceof Error && error.message.trim()) {
     return { message: DEFAULT_MESSAGE }
   }
@@ -67,4 +71,38 @@ export function normalizeError(error: unknown): AppError {
 
 export function getErrorMessage(error: unknown): string {
   return normalizeError(error).message
+}
+
+/** First validation message per field, as Laravel returns them on HTTP 422. */
+export function getValidationErrors(error: unknown): Record<string, string> {
+  if (!axios.isAxiosError(error)) {
+    if (error instanceof SettingsValidationError) {
+      return { ...error.fields }
+    }
+    return {}
+  }
+
+  const data = error.response?.data
+  if (!data || typeof data !== 'object' || !('errors' in data) || !data.errors || typeof data.errors !== 'object') {
+    return {}
+  }
+
+  const result: Record<string, string> = {}
+  for (const [key, messages] of Object.entries(data.errors)) {
+    if (Array.isArray(messages) && typeof messages[0] === 'string') {
+      result[key] = messages[0]
+    }
+  }
+  return result
+}
+
+/** Thrown by mock services to mimic Laravel 422 field errors without Axios. */
+export class SettingsValidationError extends Error {
+  readonly fields: Record<string, string>
+
+  constructor(fields: Record<string, string>) {
+    super('Existen errores de validación')
+    this.name = 'SettingsValidationError'
+    this.fields = fields
+  }
 }

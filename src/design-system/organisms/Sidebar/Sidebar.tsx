@@ -1,7 +1,8 @@
 import { Coffee } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
-import { filterNavigationByPermissions, navigationConfig } from '@/config/navigation'
+import { filterNavigationForUser, navigationConfig } from '@/config/navigation'
 import { appConfig } from '@/config/app.config'
+import { useAuth } from '@/hooks/useAuth'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useAppStore } from '@/store/app.store'
 
@@ -9,7 +10,12 @@ export function Sidebar() {
   const sidebarOpen = useAppStore((state) => state.sidebarOpen)
   const setSidebarOpen = useAppStore((state) => state.setSidebarOpen)
   const { permissions } = usePermissions()
-  const items = filterNavigationByPermissions(navigationConfig, permissions)
+  const { roles } = useAuth()
+  const items = filterNavigationForUser(
+    navigationConfig,
+    permissions,
+    roles.map((role) => role.code),
+  )
 
   return (
     <>

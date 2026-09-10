@@ -44,16 +44,53 @@ mostrando errores controlados para escrituras (login/logout/etc.).
 - Roles y permisos:
   - `roles`: array de objetos `{ id, code, name }`. `code` es el identificador
     estable usado por el frontend (ver `src/constants/roles.ts`):
-    `ADMIN`, `SUPERVISOR`, `WAITER`, `KITCHEN_HOT`, `KITCHEN_COLD`, `BAR`,
-    `CASHIER`, `WAREHOUSE`.
+    `ADMIN`, `SUPERVISOR`, `MESERO`, `CAJERO`, `COCINA_CALIENTE`,
+    `COCINA_FRIA`, `BARRA`, `ALMACEN`.
   - `permissions`: array plano de strings con notación `recurso.accion` (ver
-    `src/constants/permissions.ts` para la lista completa, p. ej.
-    `dashboard.view`, `tables.manage`, `orders.create`, `users.manage`).
-  - El frontend gatea rutas/menú por **permisos**, no por rol. Laravel debe emitir
-    permisos granulares por usuario (vía roles o asignación directa).
+    `src/constants/permissions.ts` para la lista completa confirmada:
+    `mesas.ver`, `mesas.sesion`, `cuentas.gestionar`, `comandas.crear`,
+    `comandas.modificar`, `comandas.cancelar`, `kds.ver`, `kds.gestionar`,
+    `inventario.ver`, `inventario.ajustar`, `inventario.recetas`,
+    `inventario.mermas`, `inventario.compras`, `ventas.cobrar`,
+    `reportes.ver`).
+  - El frontend gatea rutas/menú por **permisos** cuando existen. Para los
+    módulos donde el backend aún no expone un permiso dedicado (Productos,
+    Ventas/historial, Usuarios, Configuración) se usa temporalmente un gate
+    por **rol** (`ADMIN`) — ver la sección "Decisiones pendientes" al final.
   - `default_route`: ruta sugerida por el backend para el primer redirect tras
-    login o al refrescar sesión (p. ej. `"/dashboard"`, `"/tables"`). Si no se
-    envía, el frontend calcula una por defecto según el/los rol(es) del usuario.
+    login o al refrescar sesión. Siempre se envía en este contrato (ver tabla
+    de referencia abajo). Si no se envía, el frontend calcula una por defecto
+    según el/los rol(es) del usuario (`src/utils/getDefaultRouteByRole.ts`).
+
+### Tabla de referencia: roles, permisos y ruta por defecto
+
+| Usuario (ejemplo)          | `roles[0].code`   | `permissions`                                                                                                  | `default_route` |
+|-----------------------------|-------------------|------------------------------------------------------------------------------------------------------------------|------------------|
+| admin@restaurante.com       | `ADMIN`           | **todos** los permisos existentes                                                                                | `/dashboard`     |
+| supervisor@restaurante.com  | `SUPERVISOR`      | `mesas.ver`, `mesas.sesion`, `cuentas.gestionar`, `comandas.crear`, `comandas.modificar`, `comandas.cancelar`, `kds.ver`, `inventario.ver`, `ventas.cobrar`, `reportes.ver` | `/dashboard`     |
+| mesero@restaurante.com      | `MESERO`          | `mesas.ver`, `mesas.sesion`, `cuentas.gestionar`, `comandas.crear`, `comandas.modificar`                          | `/tables`        |
+| caja@restaurante.com        | `CAJERO`          | `mesas.ver`, `cuentas.gestionar`, `ventas.cobrar`                                                                 | `/cash`          |
+| cocina@restaurante.com      | `COCINA_CALIENTE` | `kds.ver`, `kds.gestionar`                                                                                        | `/kitchen`       |
+| cocinafria@restaurante.com  | `COCINA_FRIA`     | `kds.ver`, `kds.gestionar`                                                                                        | `/kitchen`       |
+| barra@restaurante.com       | `BARRA`           | `kds.ver`, `kds.gestionar`                                                                                        | `/kitchen`       |
+| almacen@restaurante.com     | `ALMACEN`         | `inventario.ver`, `inventario.ajustar`, `inventario.recetas`, `inventario.mermas`, `inventario.compras`           | `/inventory`     |
+
+Mapeo de permiso → módulo/ruta protegida en el frontend:
+
+| Módulo (ruta)          | Permiso requerido                          |
+|-------------------------|---------------------------------------------|
+| `/dashboard`            | ninguno (cualquier usuario autenticado)     |
+| `/tables` (Mesas)       | `mesas.ver`                                 |
+| `/orders` (Pedidos)     | `comandas.crear`                            |
+| `/kitchen` (Cocina/KDS) | `kds.ver`                                   |
+| `/inventory`            | `inventario.ver`                            |
+| `/recipes` (Recetas)    | `inventario.recetas`                        |
+| `/cash` (Caja)          | `ventas.cobrar`                             |
+| `/reports`              | `reportes.ver`                              |
+| `/products`             | ninguno definido — gateado por rol `ADMIN`  |
+| `/sales` (historial)    | ninguno definido — gateado por rol `ADMIN`  |
+| `/users`                | ninguno definido — gateado por rol `ADMIN`  |
+| `/settings`             | ninguno definido — gateado por rol `ADMIN`  |
 
 ---
 
@@ -66,42 +103,75 @@ Autentica un usuario y devuelve token + sesión completa.
 **Request:**
 ```json
 {
-  "email": "admin@restaurant.com",
+  "email": "almacen@restaurante.com",
   "password": "password"
 }
 ```
 
-**Response 200 — éxito:**
+**Response 200 — éxito (ejemplo real: usuario ALMACEN):**
+```json
+{
+    "success": true,
+    "message": "Autenticación correcta",
+    "data": {
+        "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzUxMiJ9...",
+        "token_type": "Bearer",
+        "expires_in": 240,
+        "user": {
+            "id": 8,
+            "name": "Almacenero Pedro",
+            "email": "almacen@restaurante.com"
+        },
+        "roles": [
+            { "id": 8, "code": "ALMACEN", "name": "Almacén" }
+        ],
+        "permissions": [
+            "inventario.ver",
+            "inventario.ajustar",
+            "inventario.recetas",
+            "inventario.mermas",
+            "inventario.compras"
+        ],
+        "restaurant": null,
+        "branch": null,
+        "default_route": "/inventory"
+    }
+}
+```
+
+**Response 200 — éxito (ejemplo: usuario ADMIN, todos los permisos):**
 ```json
 {
   "success": true,
   "message": "Autenticación correcta",
   "data": {
-    "token": "1|abcdef...",
+    "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzUxMiJ9...",
     "token_type": "Bearer",
     "expires_in": 3600,
     "user": {
       "id": 1,
       "name": "Administrador",
-      "email": "admin@restaurant.com"
+      "email": "admin@restaurante.com"
     },
     "roles": [
       { "id": 1, "code": "ADMIN", "name": "Administrador" }
     ],
     "permissions": [
-      "dashboard.view",
-      "tables.view",
-      "orders.view",
-      "orders.create",
-      "kitchen.view",
-      "inventory.view",
-      "products.view",
-      "recipes.view",
-      "cash.view",
-      "sales.view",
-      "reports.view",
-      "users.manage",
-      "settings.manage"
+      "mesas.ver",
+      "mesas.sesion",
+      "cuentas.gestionar",
+      "comandas.crear",
+      "comandas.modificar",
+      "comandas.cancelar",
+      "kds.ver",
+      "kds.gestionar",
+      "inventario.ver",
+      "inventario.ajustar",
+      "inventario.recetas",
+      "inventario.mermas",
+      "inventario.compras",
+      "ventas.cobrar",
+      "reportes.ver"
     ],
     "restaurant": { "id": 1, "name": "Mi Restaurante" },
     "branch": { "id": 1, "name": "Sucursal Principal" },
@@ -109,6 +179,11 @@ Autentica un usuario y devuelve token + sesión completa.
   }
 }
 ```
+
+> Nota: el usuario `admin@restaurante.com` fue descrito como "todos los
+> permisos (20)", pero solo 15 códigos distintos aparecen en la tabla de
+> referencia de roles. El frontend no inventa los ~5 restantes — ver
+> "Decisiones pendientes" al final de este documento.
 
 **Response 401/422 — credenciales inválidas:**
 ```json
@@ -169,19 +244,21 @@ no redirige a `/login` prematuramente.
       { "id": 1, "code": "ADMIN", "name": "Administrador" }
     ],
     "permissions": [
-      "dashboard.view",
-      "tables.view",
-      "orders.view",
-      "orders.create",
-      "kitchen.view",
-      "inventory.view",
-      "products.view",
-      "recipes.view",
-      "cash.view",
-      "sales.view",
-      "reports.view",
-      "users.manage",
-      "settings.manage"
+      "mesas.ver",
+      "mesas.sesion",
+      "cuentas.gestionar",
+      "comandas.crear",
+      "comandas.modificar",
+      "comandas.cancelar",
+      "kds.ver",
+      "kds.gestionar",
+      "inventario.ver",
+      "inventario.ajustar",
+      "inventario.recetas",
+      "inventario.mermas",
+      "inventario.compras",
+      "ventas.cobrar",
+      "reportes.ver"
     ],
     "restaurant": { "id": 1, "name": "Mi Restaurante" },
     "branch": { "id": 1, "name": "Sucursal Principal" },
@@ -189,6 +266,10 @@ no redirige a `/login` prematuramente.
   }
 }
 ```
+
+Misma forma que el `data` de `/auth/login` (sin `token`/`token_type`/`expires_in`),
+usando siempre los `roles`/`permissions`/`default_route` reales del usuario —
+ver la tabla de referencia de 8 roles al inicio de este documento.
 
 **Response 401 — token inválido/expirado:**
 ```json
@@ -332,10 +413,30 @@ Notas:
 
 ## Decisiones pendientes que requieren definición del backend
 
+- **Permisos faltantes para llegar a "20 (todos)" en ADMIN**: la tabla de
+  referencia de 8 roles solo enumera 15 códigos de permiso distintos. Se
+  mencionó que ADMIN tiene "las 20 (todos)", pero los ~5 restantes no fueron
+  especificados. El frontend **no los inventó** — en su lugar, los siguientes
+  módulos quedan protegidos temporalmente por **rol `ADMIN`** en vez de por
+  permiso, hasta que el backend defina el código exacto:
+  - Productos (`/products`) — posible `productos.ver` / `productos.gestionar`.
+  - Ventas / historial (`/sales`) — posible `ventas.ver` (distinto de
+    `ventas.cobrar`, que sí existe y ya está implementado).
+  - Usuarios (`/users`) — posible `usuarios.gestionar`.
+  - Configuración (`/settings`) — posible `configuracion.gestionar`.
+  - El Dashboard (`/dashboard`) no requiere permiso: ADMIN y SUPERVISOR
+    aterrizan ahí por `default_route` sin tener un permiso `dashboard.*` en
+    la tabla, así que el frontend lo trata como accesible para cualquier
+    usuario autenticado.
+  Cuando el backend confirme los nombres exactos, solo hace falta agregarlos
+  a `src/constants/permissions.ts` y cambiar `requiredRoles` por
+  `requiredPermissions` en `src/config/navigation.ts` y `src/app/router.tsx`
+  para esos 4 módulos.
 - Formato exacto de `expires_in` (segundos) y si habrá refresh token — hoy el
   frontend no implementa renovación automática, solo re-loguea al recibir 401.
 - Estructura final de `branch`/`restaurant` si un usuario puede pertenecer a
-  más de una sucursal (¿selector de sucursal en el header?).
+  más de una sucursal (¿selector de sucursal en el header?). El ejemplo real
+  de `almacen@restaurante.com` envía ambos como `null`.
 - Si `permissions` incluirá scoping por sucursal (p. ej. permisos distintos por
   sucursal para el mismo usuario).
 - Definir si `GET /api/dashboard` acepta parámetros de rango de fechas o

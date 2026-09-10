@@ -35,7 +35,7 @@ describe('AuthGuard', () => {
     useAuthStore.getState().setSession({
       user: { id: 1, name: 'Admin', email: 'admin@resto.com' },
       roles: [{ id: 1, code: 'ADMIN', name: 'Administrador' }],
-      permissions: ['dashboard.view'],
+      permissions: ['mesas.ver'],
       restaurant: null,
       branch: null,
       defaultRoute: null,

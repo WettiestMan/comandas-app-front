@@ -1,8 +1,10 @@
 import { createBrowserRouter } from 'react-router-dom'
 import { AuthGuard } from '@/app/guards/AuthGuard'
 import { PermissionGuard } from '@/app/guards/PermissionGuard'
+import { RoleGuard } from '@/app/guards/RoleGuard'
 import { RootRedirect } from '@/app/RootRedirect'
 import { PERMISSIONS } from '@/constants/permissions'
+import { ROLES } from '@/constants/roles'
 import { ROUTES } from '@/constants/routes'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
@@ -23,6 +25,16 @@ const loadSalesPage = () => import('@/modules/sales/pages/SalesPage')
 const loadReportsPage = () => import('@/modules/reports/pages/ReportsPage')
 const loadUsersPage = () => import('@/modules/users/pages/UsersPage')
 const loadSettingsPage = () => import('@/modules/settings/pages/SettingsPage')
+const loadSettingsGeneralPage = () => import('@/modules/settings/pages/SettingsGeneralPage')
+const loadSettingsRestaurantPage = () => import('@/modules/settings/pages/SettingsRestaurantPage')
+const loadSettingsSpacesPage = () => import('@/modules/settings/pages/SettingsSpacesPage')
+const loadSettingsKitchenPage = () => import('@/modules/settings/pages/SettingsKitchenPage')
+const loadSettingsDishesPage = () => import('@/modules/settings/pages/SettingsDishesPage')
+const loadSettingsSuppliesPage = () => import('@/modules/settings/pages/SettingsSuppliesPage')
+const loadSettingsPaymentsPage = () => import('@/modules/settings/pages/SettingsPaymentsPage')
+const loadSettingsReasonsPage = () => import('@/modules/settings/pages/SettingsReasonsPage')
+const loadSettingsSchedulePage = () => import('@/modules/settings/pages/SettingsSchedulePage')
+const loadSettingsOrderStatusesPage = () => import('@/modules/settings/pages/SettingsOrderStatusesPage')
 const loadForbiddenPage = () => import('@/modules/shared/pages/ForbiddenPage')
 const loadNotFoundPage = () => import('@/modules/shared/pages/NotFoundPage')
 
@@ -64,19 +76,17 @@ export const router = createBrowserRouter([
         element: <DashboardLayout />,
         children: [
           {
-            element: <PermissionGuard permission={PERMISSIONS.DASHBOARD_VIEW} />,
-            children: [
-              {
-                path: ROUTES.dashboard,
-                lazy: async () => {
-                  const module = await loadDashboardPage()
-                  return { Component: module.DashboardPage }
-                },
-              },
-            ],
+            // No permission is tied to the dashboard in the backend contract —
+            // ADMIN and SUPERVISOR both land here by default without a
+            // dedicated permission, so it's open to any authenticated user.
+            path: ROUTES.dashboard,
+            lazy: async () => {
+              const module = await loadDashboardPage()
+              return { Component: module.DashboardPage }
+            },
           },
           {
-            element: <PermissionGuard permission={PERMISSIONS.TABLES_VIEW} />,
+            element: <PermissionGuard permission={PERMISSIONS.MESAS_VER} />,
             children: [
               {
                 path: ROUTES.tables,
@@ -88,7 +98,7 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            element: <PermissionGuard permission={PERMISSIONS.ORDERS_VIEW} />,
+            element: <PermissionGuard permission={PERMISSIONS.COMANDAS_CREAR} />,
             children: [
               {
                 path: ROUTES.orders,
@@ -100,7 +110,7 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            element: <PermissionGuard permission={PERMISSIONS.KITCHEN_VIEW} />,
+            element: <PermissionGuard permission={PERMISSIONS.KDS_VER} />,
             children: [
               {
                 path: ROUTES.kitchen,
@@ -112,7 +122,7 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            element: <PermissionGuard permission={PERMISSIONS.INVENTORY_VIEW} />,
+            element: <PermissionGuard permission={PERMISSIONS.INVENTARIO_VER} />,
             children: [
               {
                 path: ROUTES.inventory,
@@ -124,7 +134,8 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            element: <PermissionGuard permission={PERMISSIONS.PRODUCTS_VIEW} />,
+            // Pending: backend hasn't defined a `productos.*` permission yet.
+            element: <RoleGuard role={ROLES.ADMIN} />,
             children: [
               {
                 path: ROUTES.products,
@@ -136,7 +147,7 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            element: <PermissionGuard permission={PERMISSIONS.RECIPES_VIEW} />,
+            element: <PermissionGuard permission={PERMISSIONS.INVENTARIO_RECETAS} />,
             children: [
               {
                 path: ROUTES.recipes,
@@ -148,10 +159,10 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            element: <PermissionGuard permission={PERMISSIONS.CASH_VIEW} />,
+            element: <PermissionGuard permission={PERMISSIONS.VENTAS_COBRAR} />,
             children: [
               {
-                path: ROUTES.cashRegister,
+                path: ROUTES.cash,
                 lazy: async () => {
                   const module = await loadCashRegisterPage()
                   return { Component: module.CashRegisterPage }
@@ -160,7 +171,8 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            element: <PermissionGuard permission={PERMISSIONS.SALES_VIEW} />,
+            // Pending: backend hasn't defined a `ventas.ver` (history) permission yet.
+            element: <RoleGuard role={ROLES.ADMIN} />,
             children: [
               {
                 path: ROUTES.sales,
@@ -172,7 +184,7 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            element: <PermissionGuard permission={PERMISSIONS.REPORTS_VIEW} />,
+            element: <PermissionGuard permission={PERMISSIONS.REPORTES_VER} />,
             children: [
               {
                 path: ROUTES.reports,
@@ -184,7 +196,8 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            element: <PermissionGuard permission={PERMISSIONS.USERS_VIEW} />,
+            // Pending: backend hasn't defined a `usuarios.*` permission yet.
+            element: <RoleGuard role={ROLES.ADMIN} />,
             children: [
               {
                 path: ROUTES.users,
@@ -196,7 +209,8 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            element: <PermissionGuard permission={PERMISSIONS.SETTINGS_VIEW} />,
+            // Pending: backend hasn't defined a `configuracion.*` permission yet.
+            element: <RoleGuard role={ROLES.ADMIN} />,
             children: [
               {
                 path: ROUTES.settings,
@@ -204,6 +218,85 @@ export const router = createBrowserRouter([
                   const module = await loadSettingsPage()
                   return { Component: module.SettingsPage }
                 },
+                children: [
+                  {
+                    index: true,
+                    lazy: async () => {
+                      const module = await loadSettingsPage()
+                      return { Component: module.SettingsIndexRedirect }
+                    },
+                  },
+                  {
+                    path: 'general',
+                    lazy: async () => {
+                      const module = await loadSettingsGeneralPage()
+                      return { Component: module.SettingsGeneralPage }
+                    },
+                  },
+                  {
+                    path: 'restaurant',
+                    lazy: async () => {
+                      const module = await loadSettingsRestaurantPage()
+                      return { Component: module.SettingsRestaurantPage }
+                    },
+                  },
+                  {
+                    path: 'spaces',
+                    lazy: async () => {
+                      const module = await loadSettingsSpacesPage()
+                      return { Component: module.SettingsSpacesPage }
+                    },
+                  },
+                  {
+                    path: 'kitchen',
+                    lazy: async () => {
+                      const module = await loadSettingsKitchenPage()
+                      return { Component: module.SettingsKitchenPage }
+                    },
+                  },
+                  {
+                    path: 'dishes',
+                    lazy: async () => {
+                      const module = await loadSettingsDishesPage()
+                      return { Component: module.SettingsDishesPage }
+                    },
+                  },
+                  {
+                    path: 'supplies',
+                    lazy: async () => {
+                      const module = await loadSettingsSuppliesPage()
+                      return { Component: module.SettingsSuppliesPage }
+                    },
+                  },
+                  {
+                    path: 'payments',
+                    lazy: async () => {
+                      const module = await loadSettingsPaymentsPage()
+                      return { Component: module.SettingsPaymentsPage }
+                    },
+                  },
+                  {
+                    path: 'reasons',
+                    lazy: async () => {
+                      const module = await loadSettingsReasonsPage()
+                      return { Component: module.SettingsReasonsPage }
+                    },
+                  },
+                  {
+                    path: 'schedule',
+                    lazy: async () => {
+                      const module = await loadSettingsSchedulePage()
+                      return { Component: module.SettingsSchedulePage }
+                    },
+                  },
+                  {
+                    path: 'order-statuses',
+                    lazy: async () => {
+                      const module = await loadSettingsOrderStatusesPage()
+                      return { Component: module.SettingsOrderStatusesPage }
+                    },
+                  },
+                ],
               },
             ],
           },

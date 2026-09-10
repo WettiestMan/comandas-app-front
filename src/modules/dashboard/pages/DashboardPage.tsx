@@ -2,8 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowRight } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Spinner } from '@/design-system'
-import { filterNavigationByPermissions, navigationConfig } from '@/config/navigation'
+import { filterNavigationForUser, navigationConfig } from '@/config/navigation'
 import { queryKeys } from '@/constants/queryKeys'
+import { useAuth } from '@/hooks/useAuth'
 import { usePermissions } from '@/hooks/usePermissions'
 import { getDashboardOverview } from '@/modules/dashboard/services/dashboard.service'
 import { formatCurrency } from '@/utils/formatCurrency'
@@ -11,7 +12,12 @@ import { formatCurrency } from '@/utils/formatCurrency'
 export function DashboardPage() {
   const navigate = useNavigate()
   const { permissions } = usePermissions()
-  const modules = filterNavigationByPermissions(navigationConfig, permissions)
+  const { roles } = useAuth()
+  const modules = filterNavigationForUser(
+    navigationConfig,
+    permissions,
+    roles.map((role) => role.code),
+  )
 
   const { data, isLoading, isError } = useQuery({
     queryKey: queryKeys.dashboard.summary,

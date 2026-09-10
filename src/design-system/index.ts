@@ -28,8 +28,32 @@ export type { StatusBadgeProps } from '@/design-system/molecules/StatusBadge'
 export { UserMenu } from '@/design-system/molecules/UserMenu'
 export type { UserMenuProps } from '@/design-system/molecules/UserMenu'
 
+export { Select } from '@/design-system/atoms/Select'
+export type { SelectOption, SelectProps } from '@/design-system/atoms/Select'
+
+export { Switch } from '@/design-system/atoms/Switch'
+export type { SwitchProps } from '@/design-system/atoms/Switch'
+
+export { Textarea } from '@/design-system/atoms/Textarea'
+export type { TextareaProps } from '@/design-system/atoms/Textarea'
+
+export { EmptyState } from '@/design-system/molecules/EmptyState'
+export type { EmptyStateProps } from '@/design-system/molecules/EmptyState'
+
 export { Can } from '@/design-system/utilities/Can'
 export type { CanProps } from '@/design-system/utilities/Can'
+
+export { Modal } from '@/design-system/organisms/Modal'
+export type { ModalProps, ModalSize } from '@/design-system/organisms/Modal'
+
+export { ConfirmDialog } from '@/design-system/organisms/ConfirmDialog'
+export type { ConfirmDialogProps } from '@/design-system/organisms/ConfirmDialog'
+
+export { Tabs } from '@/design-system/organisms/Tabs'
+export type { TabItem, TabsProps } from '@/design-system/organisms/Tabs'
+
+export { Table } from '@/design-system/organisms/Table'
+export type { TableColumn, TableProps } from '@/design-system/organisms/Table'
 
 export { Navbar } from '@/design-system/organisms/Navbar'
 export { Sidebar } from '@/design-system/organisms/Sidebar'
