@@ -35,6 +35,7 @@ export const authService = {
     const { data } = await httpClient.post<ApiResponse<LoginResponseDto>>(API_ENDPOINTS.auth.login, {
       email: credentials.email,
       password: credentials.password,
+      remember: credentials.remember,
     })
 
     return { session: mapSession(data.data), token: data.data.token }
