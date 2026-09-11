@@ -44,11 +44,6 @@ Errores de validación: HTTP 422 con `{ "success": false, "message": "...", "err
 | PATCH | `/api/settings/order-statuses/reorder` | `{ "ids": ["..."] }` |
 | GET/PUT | `/api/settings/general` | Flags operativos |
 | GET | `/api/settings/checklist` | Checklist de puesta en marcha (opcional; el mock lo deriva) |
-| GET/POST | `/api/settings/zones` | Ambientes |
-| PUT/DELETE | `/api/settings/zones/:id` | Editar / eliminar ambiente |
-| GET/POST | `/api/settings/tables` | Mesas del mapa |
-| PUT/DELETE | `/api/settings/tables/:id` | Editar / eliminar mesa |
-| GET/PUT | `/api/settings/schedule` | Horario semanal |
 
 ## Modelos (camelCase del frontend)
 
@@ -66,10 +61,8 @@ Listados paginados esperan `{ items, total, page, pageSize, totalPages }` en `da
 ## Supuestos (detalle no visible o incompleto en las capturas)
 
 - **Checklist & General**: no había captura del contenido. Se implementó un checklist derivado del resto de maestros + flags operativos.
-- **Ambientes & Mesas (Mapa)**: no había captura del plano. Se implementó un mapa por ambiente con mesas posicionadas en una grilla.
-- **Horario**: la pestaña aparece en el diseño sin contenido. Se implementó un horario semanal (apertura/cierre por día).
+- **Ambientes & Mesas** y **Horario** se retiraron del módulo de Configuración (quedan fuera de esta fase).
 - **Impuestos**: el tab se llama “Pagos & Impuestos” pero las capturas solo muestran métodos de pago. Se añadió IGV, prefijo de comprobante e inclusión de IGV en precios.
 - **Estados de Pedido**: en las capturas es una pantalla con encabezado propio; se incorporó como pestaña del mismo módulo de Configuración para no crear otro ítem de menú.
-- La sede de referencia indica “0 zonas”; el mock siembra 2 ambientes para poder probar el mapa. El contador de zonas/almacenes se recalcula al guardar.
 - Reordenar estados usa botones Subir/Bajar (sin librería de drag-and-drop). El asa visual es decorativa.
 - El módulo permanece restringido a rol `ADMIN` (aún no hay permiso `configuracion.*` en el contrato de auth).

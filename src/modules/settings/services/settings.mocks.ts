@@ -390,6 +390,9 @@ export const settingsMockRepository = {
 
   async createBranch(payload: BranchPayload): Promise<Branch> {
     await wait()
+    if (db.branches.length > 0) {
+      throw new SettingsValidationError({ name: 'Solo se permite una sede.' })
+    }
     if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre de la sede es obligatorio.' })
     const branch: Branch = {
       id: createId('branch'),

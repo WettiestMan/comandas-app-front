@@ -25,15 +25,12 @@ const loadSalesPage = () => import('@/modules/sales/pages/SalesPage')
 const loadReportsPage = () => import('@/modules/reports/pages/ReportsPage')
 const loadUsersPage = () => import('@/modules/users/pages/UsersPage')
 const loadSettingsPage = () => import('@/modules/settings/pages/SettingsPage')
-const loadSettingsGeneralPage = () => import('@/modules/settings/pages/SettingsGeneralPage')
 const loadSettingsRestaurantPage = () => import('@/modules/settings/pages/SettingsRestaurantPage')
-const loadSettingsSpacesPage = () => import('@/modules/settings/pages/SettingsSpacesPage')
 const loadSettingsKitchenPage = () => import('@/modules/settings/pages/SettingsKitchenPage')
 const loadSettingsDishesPage = () => import('@/modules/settings/pages/SettingsDishesPage')
 const loadSettingsSuppliesPage = () => import('@/modules/settings/pages/SettingsSuppliesPage')
 const loadSettingsPaymentsPage = () => import('@/modules/settings/pages/SettingsPaymentsPage')
 const loadSettingsReasonsPage = () => import('@/modules/settings/pages/SettingsReasonsPage')
-const loadSettingsSchedulePage = () => import('@/modules/settings/pages/SettingsSchedulePage')
 const loadSettingsOrderStatusesPage = () => import('@/modules/settings/pages/SettingsOrderStatusesPage')
 const loadForbiddenPage = () => import('@/modules/shared/pages/ForbiddenPage')
 const loadNotFoundPage = () => import('@/modules/shared/pages/NotFoundPage')
@@ -227,24 +224,10 @@ export const router = createBrowserRouter([
                     },
                   },
                   {
-                    path: 'general',
-                    lazy: async () => {
-                      const module = await loadSettingsGeneralPage()
-                      return { Component: module.SettingsGeneralPage }
-                    },
-                  },
-                  {
                     path: 'restaurant',
                     lazy: async () => {
                       const module = await loadSettingsRestaurantPage()
                       return { Component: module.SettingsRestaurantPage }
-                    },
-                  },
-                  {
-                    path: 'spaces',
-                    lazy: async () => {
-                      const module = await loadSettingsSpacesPage()
-                      return { Component: module.SettingsSpacesPage }
                     },
                   },
                   {
@@ -280,13 +263,6 @@ export const router = createBrowserRouter([
                     lazy: async () => {
                       const module = await loadSettingsReasonsPage()
                       return { Component: module.SettingsReasonsPage }
-                    },
-                  },
-                  {
-                    path: 'schedule',
-                    lazy: async () => {
-                      const module = await loadSettingsSchedulePage()
-                      return { Component: module.SettingsSchedulePage }
                     },
                   },
                   {

@@ -1,22 +1,20 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { MapPin, Pencil, Plus, Trash2 } from 'lucide-react'
-import { Badge, Button, Checkbox, ConfirmDialog, Input, Modal, Spinner } from '@/design-system'
+import { MapPin, Pencil } from 'lucide-react'
+import { Badge, Button, Checkbox, Input, Modal, Spinner } from '@/design-system'
 import { queryKeys } from '@/constants/queryKeys'
 import { SettingsFeedback } from '@/modules/settings/components/SettingsFeedback'
 import { SettingsSection } from '@/modules/settings/components/SettingsSection'
 import { useSettingsFeedback } from '@/modules/settings/hooks/useSettingsFeedback'
 import { settingsResolver, branchSchema, restaurantSchema, type BranchFormValues, type RestaurantFormValues } from '@/modules/settings/schemas/settings.schemas'
 import { settingsService } from '@/modules/settings/services/settings.service'
-import { getErrorMessage } from '@/utils/errorHandler'
 import type { Branch } from '@/modules/settings/types/settings.types'
 
 export function SettingsRestaurantPage() {
   const queryClient = useQueryClient()
-  const { feedback, showSuccess, showError, applyFormErrors } = useSettingsFeedback()
-  const [branchEditor, setBranchEditor] = useState<Branch | 'new' | null>(null)
-  const [branchToDelete, setBranchToDelete] = useState<Branch | null>(null)
+  const { feedback, showSuccess, applyFormErrors } = useSettingsFeedback()
+  const [branchEditor, setBranchEditor] = useState<Branch | null>(null)
 
   const restaurantQuery = useQuery({
     queryKey: queryKeys.settings.restaurant,
@@ -51,21 +49,12 @@ export function SettingsRestaurantPage() {
     mutationFn: settingsService.updateRestaurant,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.settings.restaurant })
-      await queryClient.invalidateQueries({ queryKey: queryKeys.settings.checklist })
       showSuccess('Parámetros del restaurante guardados.')
     },
     onError: (error) => applyFormErrors(error, restaurantForm.setError, 'No se pudo guardar el restaurante.'),
   })
 
-  const deleteBranch = useMutation({
-    mutationFn: (id: string) => settingsService.deleteBranch(id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.settings.branches })
-      setBranchToDelete(null)
-      showSuccess('Sede eliminada.')
-    },
-    onError: (error) => showError(getErrorMessage(error)),
-  })
+  const branch = branchesQuery.data?.[0]
 
   if (restaurantQuery.isLoading || !restaurantQuery.data) {
     return <Spinner size="md" label="Cargando restaurante" />
@@ -110,70 +99,42 @@ export function SettingsRestaurantPage() {
           </form>
         </SettingsSection>
 
-        <SettingsSection
-          title={`Sedes (${branchesQuery.data?.length ?? 0})`}
-          actions={
-            <Button size="sm" variant="secondary" onClick={() => setBranchEditor('new')}>
-              <Plus size={16} aria-hidden /> Nueva sede
-            </Button>
-          }
-        >
-          <div className="settings-stack">
-            {branchesQuery.data?.map((branch) => (
-              <article key={branch.id} className="settings-branch">
-                <div className="settings-branch__top">
-                  <div>
-                    <p className="settings-branch__name">{branch.name}</p>
-                    <p className="settings-branch__meta">
-                      <MapPin size={12} aria-hidden /> {branch.address}
-                    </p>
-                  </div>
-                  {branch.isPrimary ? <Badge variant="info">Principal</Badge> : null}
+        <SettingsSection title="Sede">
+          {branchesQuery.isLoading ? <Spinner size="sm" label="Cargando sede" /> : null}
+          {branch ? (
+            <article className="settings-branch">
+              <div className="settings-branch__top">
+                <div>
+                  <p className="settings-branch__name">{branch.name}</p>
+                  <p className="settings-branch__meta">
+                    <MapPin size={12} aria-hidden /> {branch.address}
+                  </p>
                 </div>
-                <p className="settings-branch__meta">
-                  {branch.zoneCount} zonas · {branch.warehouseCount} almacenes
-                </p>
-                <div className="settings-row-actions">
-                  <button type="button" className="settings-icon-button--ghost" aria-label={`Editar ${branch.name}`} onClick={() => setBranchEditor(branch)}>
-                    <Pencil size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    className="settings-icon-button--ghost settings-icon-button--danger"
-                    aria-label={`Eliminar ${branch.name}`}
-                    onClick={() => setBranchToDelete(branch)}
-                    disabled={branch.isPrimary}
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
+                <Badge variant="info">Principal</Badge>
+              </div>
+              <p className="settings-branch__meta">
+                {branch.zoneCount} zonas · {branch.warehouseCount} almacenes
+              </p>
+              <div className="settings-row-actions">
+                <button type="button" className="settings-icon-button--ghost" aria-label={`Editar ${branch.name}`} onClick={() => setBranchEditor(branch)}>
+                  <Pencil size={16} />
+                </button>
+              </div>
+            </article>
+          ) : (
+            <p className="settings-muted">No hay una sede configurada.</p>
+          )}
         </SettingsSection>
       </div>
 
       <BranchModal
         open={branchEditor !== null}
-        branch={branchEditor === 'new' ? null : branchEditor}
+        branch={branchEditor}
         onClose={() => setBranchEditor(null)}
         onSaved={() => {
           void queryClient.invalidateQueries({ queryKey: queryKeys.settings.branches })
           setBranchEditor(null)
           showSuccess('Sede guardada.')
-        }}
-      />
-
-      <ConfirmDialog
-        open={branchToDelete !== null}
-        title="Eliminar sede"
-        description={branchToDelete ? `¿Eliminar “${branchToDelete.name}”? Esta acción no se puede deshacer.` : undefined}
-        confirmLabel="Eliminar"
-        destructive
-        isLoading={deleteBranch.isPending}
-        onCancel={() => setBranchToDelete(null)}
-        onConfirm={() => {
-          if (branchToDelete && !deleteBranch.isPending) deleteBranch.mutate(branchToDelete.id)
         }}
       />
     </div>
@@ -196,14 +157,18 @@ function BranchModal({
     values: {
       name: branch?.name ?? '',
       address: branch?.address ?? '',
-      isPrimary: branch?.isPrimary ?? false,
+      isPrimary: true,
     },
   })
   const { applyFormErrors } = useSettingsFeedback()
 
   const mutation = useMutation({
-    mutationFn: (values: BranchFormValues) =>
-      branch ? settingsService.updateBranch(branch.id, values) : settingsService.createBranch(values),
+    mutationFn: (values: BranchFormValues) => {
+      if (!branch) {
+        throw new Error('No hay sede para editar.')
+      }
+      return settingsService.updateBranch(branch.id, { ...values, isPrimary: true })
+    },
     onSuccess: onSaved,
     onError: (error) => applyFormErrors(error, form.setError, 'No se pudo guardar la sede.'),
   })
@@ -212,7 +177,7 @@ function BranchModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={branch ? 'Editar sede' : 'Nueva sede'}
+      title="Editar sede"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>
@@ -233,7 +198,6 @@ function BranchModal({
       <form className="settings-stack" onSubmit={(event) => event.preventDefault()}>
         <Input label="Nombre" error={form.formState.errors.name?.message} {...form.register('name')} />
         <Input label="Dirección" error={form.formState.errors.address?.message} {...form.register('address')} />
-        <Checkbox label="Marcar como sede principal" {...form.register('isPrimary')} />
       </form>
     </Modal>
   )

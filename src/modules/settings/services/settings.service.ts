@@ -63,7 +63,7 @@ function withId(base: string, id: string): string {
 }
 
 async function buildChecklist(): Promise<ChecklistItem[]> {
-  const [restaurant, branches, areas, dishes, supplies, methods, statuses, zones] = await Promise.all([
+  const [restaurant, branches, areas, dishes, supplies, methods, statuses] = await Promise.all([
     settingsService.getRestaurant(),
     settingsService.listBranches(),
     settingsService.listKitchenAreas(),
@@ -71,7 +71,6 @@ async function buildChecklist(): Promise<ChecklistItem[]> {
     settingsService.listSupplies({ page: 1, pageSize: 1 }),
     settingsService.listPaymentMethods(),
     settingsService.listOrderStatuses(),
-    settingsService.listZones(),
   ])
 
   return [
@@ -88,13 +87,6 @@ async function buildChecklist(): Promise<ChecklistItem[]> {
       description: 'Registra la sucursal principal y sedes adicionales.',
       complete: branches.length > 0,
       route: ROUTES.settingsRestaurant,
-    },
-    {
-      key: 'spaces',
-      label: 'Ambientes y mesas',
-      description: 'Define zonas del salón y ubica mesas en el mapa.',
-      complete: zones.length > 0,
-      route: ROUTES.settingsSpaces,
     },
     {
       key: 'kitchen',
