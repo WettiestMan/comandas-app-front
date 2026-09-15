@@ -8,6 +8,10 @@ export const queryKeys = {
   tables: {
     all: ['tables'] as const,
     detail: (id: string) => ['tables', id] as const,
+    service: (id: string) => ['tables', id, 'service'] as const,
+    waiters: ['tables', 'waiters'] as const,
+    catalog: ['tables', 'catalog'] as const,
+    paymentMethods: ['tables', 'payment-methods'] as const,
   },
   orders: {
     all: ['orders'] as const,

@@ -14,6 +14,11 @@ const loadForgotPasswordPage = () => import('@/modules/auth/pages/ForgotPassword
 const loadResetPasswordPage = () => import('@/modules/auth/pages/ResetPasswordPage')
 const loadDashboardPage = () => import('@/modules/dashboard/pages/DashboardPage')
 const loadTablesPage = () => import('@/modules/tables/pages/TablesPage')
+const loadTableServicePage = () => import('@/modules/tables/pages/TableServicePage')
+const loadTableCatalogPage = () => import('@/modules/tables/pages/TableCatalogPage')
+const loadTableConfirmPage = () => import('@/modules/tables/pages/TableConfirmPage')
+const loadTableSplitPage = () => import('@/modules/tables/pages/TableSplitPage')
+const loadTablePaymentPage = () => import('@/modules/tables/pages/TablePaymentPage')
 const loadOrdersPage = () => import('@/modules/orders/pages/OrdersPage')
 const loadKitchenPage = () => import('@/modules/kitchen/pages/KitchenPage')
 const loadInventoryPage = () => import('@/modules/inventory/pages/InventoryPage')
@@ -90,6 +95,41 @@ export const router = createBrowserRouter([
                 lazy: async () => {
                   const module = await loadTablesPage()
                   return { Component: module.TablesPage }
+                },
+              },
+              {
+                path: ROUTES.tableService,
+                lazy: async () => {
+                  const module = await loadTableServicePage()
+                  return { Component: module.TableServicePage }
+                },
+              },
+              {
+                path: ROUTES.tableCatalog,
+                lazy: async () => {
+                  const module = await loadTableCatalogPage()
+                  return { Component: module.TableCatalogPage }
+                },
+              },
+              {
+                path: ROUTES.tableConfirm,
+                lazy: async () => {
+                  const module = await loadTableConfirmPage()
+                  return { Component: module.TableConfirmPage }
+                },
+              },
+              {
+                path: ROUTES.tableSplit,
+                lazy: async () => {
+                  const module = await loadTableSplitPage()
+                  return { Component: module.TableSplitPage }
+                },
+              },
+              {
+                path: ROUTES.tablePayment,
+                lazy: async () => {
+                  const module = await loadTablePaymentPage()
+                  return { Component: module.TablePaymentPage }
                 },
               },
             ],

@@ -4,6 +4,11 @@ export const ROUTES = {
   resetPassword: '/reset-password',
   dashboard: '/dashboard',
   tables: '/tables',
+  tableService: '/tables/:tableId',
+  tableCatalog: '/tables/:tableId/order',
+  tableConfirm: '/tables/:tableId/order/confirm',
+  tableSplit: '/tables/:tableId/split',
+  tablePayment: '/tables/:tableId/pay',
   orders: '/orders',
   kitchen: '/kitchen',
   inventory: '/inventory',
@@ -26,3 +31,23 @@ export const ROUTES = {
 } as const
 
 export type AppRoute = (typeof ROUTES)[keyof typeof ROUTES]
+
+export function tableServicePath(tableId: string): string {
+  return `/tables/${tableId}`
+}
+
+export function tableCatalogPath(tableId: string): string {
+  return `/tables/${tableId}/order`
+}
+
+export function tableConfirmPath(tableId: string): string {
+  return `/tables/${tableId}/order/confirm`
+}
+
+export function tableSplitPath(tableId: string): string {
+  return `/tables/${tableId}/split`
+}
+
+export function tablePaymentPath(tableId: string): string {
+  return `/tables/${tableId}/pay`
+}

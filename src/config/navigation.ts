@@ -74,7 +74,7 @@ export const navigationConfig: NavigationItem[] = [
   {
     key: 'tables',
     label: 'Mesas',
-    description: 'Monitorea la ocupación del salón, asigna comensales y estados de limpieza.',
+    description: 'Ocupación del salón, apertura de mesas, comandas y cuentas.',
     path: ROUTES.tables,
     icon: Table2,
     accent: 'indigo',
