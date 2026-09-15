@@ -13,9 +13,20 @@ export function SearchInput({
   ...props
 }: SearchInputProps) {
   return (
-    <div className={`ds-search-input ${className}`.trim()}>
-      <Search className="ds-search-input__icon" size={16} aria-hidden />
-      <Input type="search" label={label} className="ds-search-input__field" {...props} />
+    <div className={`ds-search-input flex-row ${className}`.trim()}>
+      <Input
+        type="search"
+        leadingIcon={
+          <Search
+            className="ds-search-input__icon"
+            size={16}
+            aria-hidden
+          />
+        }
+        label={label}
+        className="ds-search-input__field"
+        {...props}
+      />
     </div>
   )
 }
