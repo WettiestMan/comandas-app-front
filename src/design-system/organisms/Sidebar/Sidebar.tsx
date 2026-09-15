@@ -5,6 +5,7 @@ import { appConfig } from '@/config/app.config'
 import { useAuth } from '@/hooks/useAuth'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useAppStore } from '@/store/app.store'
+import { ROLES } from '@/constants/roles'
 
 export function Sidebar() {
   const sidebarOpen = useAppStore((state) => state.sidebarOpen)
@@ -30,11 +31,16 @@ export function Sidebar() {
       <aside className={`ds-sidebar${sidebarOpen ? ' ds-sidebar--open' : ''}`}>
         <div className="ds-sidebar__brand">
           <span className="ds-sidebar__brand-icon">
-            <Coffee size={20} aria-hidden />
+            <Coffee size={20} aria-hidden/>
           </span>
           <span className="ds-sidebar__brand-text">
             <span className="ds-sidebar__brand-name">{appConfig.appName}</span>
-            <span className="ds-sidebar__brand-tagline">{appConfig.tagline}</span>
+            {
+              roles.find((x) => x.code === ROLES['ADMIN']) &&
+              (
+                <span className="ds-sidebar__brand-tagline">{appConfig.tagline}</span>
+              )
+            }
           </span>
         </div>
 
