@@ -62,6 +62,10 @@ export function normalizeError(error: unknown): AppError {
     return { message: error.message, status: 422 }
   }
 
+  if (error instanceof AppOperationError) {
+    return { message: error.message, status: error.status }
+  }
+
   if (error instanceof Error && error.message.trim()) {
     return { message: DEFAULT_MESSAGE }
   }
@@ -104,5 +108,16 @@ export class SettingsValidationError extends Error {
     super('Existen errores de validación')
     this.name = 'SettingsValidationError'
     this.fields = fields
+  }
+}
+
+/** User-safe operational error (409/422) from mocks or mapped API rules. */
+export class AppOperationError extends Error {
+  readonly status: number
+
+  constructor(message: string, status = 409) {
+    super(message)
+    this.name = 'AppOperationError'
+    this.status = status
   }
 }
