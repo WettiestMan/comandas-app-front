@@ -65,4 +65,11 @@ export const authService = {
     )
     return data.message ?? DEFAULT_RESET_PASSWORD_MESSAGE
   },
+
+  async refreshToken(): Promise<LoginResult> {
+    const { data } = await httpClient.post<ApiResponse<LoginResponseDto>>(
+      API_ENDPOINTS.auth.refreshToken,
+    );
+    return { session: mapSession(data.data), token: data.data.token };
+  }
 }
