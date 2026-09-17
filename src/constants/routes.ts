@@ -27,6 +27,9 @@ export const ROUTES = {
   settingsPayments: '/settings/payments',
   settingsReasons: '/settings/reasons',
   settingsOrderStatuses: '/settings/order-statuses',
+  settingsUsers: '/settings/users',
+  settingsRoles: '/settings/roles',
+  settingsPermissions: '/settings/permissions',
   forbidden: '/403',
   notFound: '*',
 } as const

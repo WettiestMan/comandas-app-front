@@ -42,6 +42,11 @@ import {
   type WeeklySchedule,
   type Zone,
   type ZonePayload,
+  type StaffPermission,
+  type StaffRole,
+  type StaffRolePayload,
+  type StaffUser,
+  type StaffUserPayload,
 } from '@/modules/settings/types/settings.types'
 import { ROUTES } from '@/constants/routes'
 
@@ -333,6 +338,79 @@ function taxesToDto(payload: TaxSettings) {
     igv_percent: payload.igvPercent,
     include_tax_in_prices: payload.includeTaxInPrices,
     invoice_prefix: payload.invoicePrefix,
+  }
+}
+
+function mapStaffRoleRef(dto: unknown): StaffUser['roles'][number] {
+  const row = asRecord(dto)
+  return {
+    id: pickString(row, 'id'),
+    code: pickString(row, 'code'),
+    name: pickString(row, 'name'),
+  }
+}
+
+function mapStaffUser(dto: unknown): StaffUser {
+  const row = asRecord(dto)
+  const roles = (Array.isArray(row.roles) ? row.roles : []).map(mapStaffRoleRef)
+  const roleIds = (Array.isArray(row.role_ids) ? row.role_ids : Array.isArray(row.roleIds) ? row.roleIds : roles.map((item) => item.id)).map(
+    (item) => String(item),
+  )
+  return {
+    id: pickString(row, 'id'),
+    name: pickString(row, 'name'),
+    email: pickString(row, 'email'),
+    isActive: pickBool(row, true, 'is_active', 'isActive'),
+    roles,
+    roleIds,
+  }
+}
+
+function staffUserToDto(payload: StaffUserPayload) {
+  return {
+    name: payload.name,
+    email: payload.email,
+    ...(payload.password ? { password: payload.password } : {}),
+    is_active: payload.isActive,
+    role_ids: payload.roleIds,
+  }
+}
+
+function mapStaffRole(dto: unknown): StaffRole {
+  const row = asRecord(dto)
+  const permissionIds = (Array.isArray(row.permission_ids) ? row.permission_ids : Array.isArray(row.permissionIds) ? row.permissionIds : []).map(
+    (item) => String(item),
+  )
+  return {
+    id: pickString(row, 'id'),
+    code: pickString(row, 'code'),
+    name: pickString(row, 'name'),
+    slug: pickString(row, 'slug'),
+    description: pickString(row, 'description'),
+    isSystem: pickBool(row, false, 'is_system', 'isSystem'),
+    userCount: pickNumber(row, 0, 'user_count', 'userCount'),
+    permissionIds,
+  }
+}
+
+function staffRoleToDto(payload: StaffRolePayload) {
+  return {
+    name: payload.name,
+    description: payload.description,
+    permission_ids: payload.permissionIds,
+  }
+}
+
+function mapStaffPermission(dto: unknown): StaffPermission {
+  const row = asRecord(dto)
+  const roleIds = (Array.isArray(row.role_ids) ? row.role_ids : Array.isArray(row.roleIds) ? row.roleIds : []).map((item) => String(item))
+  return {
+    id: pickString(row, 'id'),
+    name: pickString(row, 'name'),
+    slug: pickString(row, 'slug'),
+    group: pickString(row, 'group'),
+    description: pickString(row, 'description'),
+    roleIds,
   }
 }
 
@@ -662,4 +740,45 @@ export const settingsService = {
     env.useMocks
       ? settingsMockRepository.updateSchedule(payload)
       : sendJson('put', API_ENDPOINTS.settings.schedule, payload),
+
+  listUsers: async (params?: SettingsListParams): Promise<PaginatedResult<StaffUser>> =>
+    env.useMocks
+      ? settingsMockRepository.listUsers(params)
+      : mapPaginated(await getJson(API_ENDPOINTS.settings.users, params), mapStaffUser),
+
+  createUser: async (payload: StaffUserPayload): Promise<StaffUser> =>
+    env.useMocks
+      ? settingsMockRepository.createUser(payload)
+      : mapStaffUser(await sendJson('post', API_ENDPOINTS.settings.users, staffUserToDto(payload))),
+
+  updateUser: async (id: string, payload: StaffUserPayload): Promise<StaffUser> =>
+    env.useMocks
+      ? settingsMockRepository.updateUser(id, payload)
+      : mapStaffUser(await sendJson('put', withId(API_ENDPOINTS.settings.users, id), staffUserToDto(payload))),
+
+  deleteUser: (id: string): Promise<void> =>
+    env.useMocks ? settingsMockRepository.deleteUser(id) : sendDelete(withId(API_ENDPOINTS.settings.users, id)),
+
+  listRoles: async (): Promise<StaffRole[]> =>
+    env.useMocks
+      ? settingsMockRepository.listRoles()
+      : asRecordList(await getJson(API_ENDPOINTS.settings.roles)).map(mapStaffRole),
+
+  createRole: async (payload: StaffRolePayload): Promise<StaffRole> =>
+    env.useMocks
+      ? settingsMockRepository.createRole(payload)
+      : mapStaffRole(await sendJson('post', API_ENDPOINTS.settings.roles, staffRoleToDto(payload))),
+
+  updateRole: async (id: string, payload: StaffRolePayload): Promise<StaffRole> =>
+    env.useMocks
+      ? settingsMockRepository.updateRole(id, payload)
+      : mapStaffRole(await sendJson('put', withId(API_ENDPOINTS.settings.roles, id), staffRoleToDto(payload))),
+
+  deleteRole: (id: string): Promise<void> =>
+    env.useMocks ? settingsMockRepository.deleteRole(id) : sendDelete(withId(API_ENDPOINTS.settings.roles, id)),
+
+  listPermissions: async (): Promise<StaffPermission[]> =>
+    env.useMocks
+      ? settingsMockRepository.listPermissions()
+      : asRecordList(await getJson(API_ENDPOINTS.settings.permissions)).map(mapStaffPermission),
 }

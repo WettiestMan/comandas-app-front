@@ -38,5 +38,8 @@ export const API_ENDPOINTS = {
     zones: '/settings/zones',
     tables: '/settings/tables',
     schedule: '/settings/schedule',
+    users: '/settings/users',
+    roles: '/settings/roles',
+    permissions: '/settings/permissions',
   },
 } as const

@@ -260,3 +260,52 @@ export interface ScheduleDay {
 export interface WeeklySchedule {
   days: ScheduleDay[]
 }
+
+export interface StaffRoleRef {
+  id: string
+  code: string
+  name: string
+}
+
+export interface StaffUser {
+  id: string
+  name: string
+  email: string
+  isActive: boolean
+  roles: StaffRoleRef[]
+  roleIds: string[]
+}
+
+export type StaffUserPayload = {
+  name: string
+  email: string
+  password?: string
+  isActive: boolean
+  roleIds: string[]
+}
+
+export interface StaffRole {
+  id: string
+  code: string
+  name: string
+  slug: string
+  description: string
+  isSystem: boolean
+  userCount: number
+  permissionIds: string[]
+}
+
+export type StaffRolePayload = {
+  name: string
+  description: string
+  permissionIds: string[]
+}
+
+export interface StaffPermission {
+  id: string
+  name: string
+  slug: string
+  group: string
+  description: string
+  roleIds: string[]
+}

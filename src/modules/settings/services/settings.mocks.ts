@@ -31,8 +31,21 @@ import type {
   WeeklySchedule,
   Zone,
   ZonePayload,
+  StaffPermission,
+  StaffRole,
+  StaffRolePayload,
+  StaffUser,
+  StaffUserPayload,
 } from '@/modules/settings/types/settings.types'
 import type { PaginatedResult } from '@/types/pagination.types'
+import {
+  ACCESS_PERMISSION_CATALOG,
+  ACCESS_ROLE_CATALOG,
+  ACCESS_USER_CATALOG,
+  permissionIdFromSlug,
+  roleIdFromSlug,
+  SYSTEM_ROLE_SLUGS,
+} from '@/modules/settings/data/access.catalog'
 
 const DELAY_MS = 220
 
@@ -540,6 +553,57 @@ const seedSchedule: ScheduleDay[] = [
   { weekday: 0, label: 'Domingo', isOpen: true, openTime: '12:00', closeTime: '22:00' },
 ]
 
+const seedPermissions: StaffPermission[] = ACCESS_PERMISSION_CATALOG.map((item) => ({
+  id: permissionIdFromSlug(item.slug),
+  name: item.name,
+  slug: item.slug,
+  group: item.group,
+  description: '',
+  roleIds: [],
+}))
+
+const seedRoles: StaffRole[] = ACCESS_ROLE_CATALOG.map((item) => ({
+  id: roleIdFromSlug(item.slug),
+  code: item.slug.toUpperCase(),
+  name: item.name,
+  slug: item.slug,
+  description: item.description,
+  isSystem: true,
+  userCount: 0,
+  permissionIds: item.permissions.map((slug) => permissionIdFromSlug(slug)),
+}))
+
+const seedUsers: StaffUser[] = ACCESS_USER_CATALOG.map((item, index) => {
+  const role = seedRoles.find((entry) => entry.slug === item.role)
+  return {
+    id: `user-${index + 1}`,
+    name: item.name,
+    email: item.email,
+    isActive: true,
+    roles: role ? [{ id: role.id, code: role.code, name: role.name }] : [],
+    roleIds: role ? [role.id] : [],
+  }
+})
+
+function syncAccessCounts() {
+  for (const permission of db.permissions) {
+    permission.roleIds = db.roles.filter((role) => role.permissionIds.includes(permission.id)).map((role) => role.id)
+  }
+  for (const role of db.roles) {
+    role.userCount = db.users.filter((user) => user.roleIds.includes(role.id)).length
+  }
+}
+
+function presentUser(user: StaffUser): StaffUser {
+  return {
+    ...user,
+    roles: user.roleIds
+      .map((id) => db.roles.find((role) => role.id === id))
+      .filter((role): role is StaffRole => Boolean(role))
+      .map((role) => ({ id: role.id, code: role.code, name: role.name })),
+  }
+}
+
 interface SettingsDb {
   restaurant: RestaurantSettings
   branches: Branch[]
@@ -556,6 +620,9 @@ interface SettingsDb {
   zones: Zone[]
   tables: FloorTable[]
   schedule: ScheduleDay[]
+  permissions: StaffPermission[]
+  roles: StaffRole[]
+  users: StaffUser[]
 }
 
 function createDb(): SettingsDb {
@@ -575,10 +642,14 @@ function createDb(): SettingsDb {
     zones: seedZones,
     tables: seedTables,
     schedule: seedSchedule,
+    permissions: seedPermissions,
+    roles: seedRoles,
+    users: seedUsers,
   })
 }
 
 let db = createDb()
+refreshCounts()
 
 function refreshCounts(): void {
   for (const warehouse of db.warehouses) {
@@ -588,10 +659,12 @@ function refreshCounts(): void {
     branch.zoneCount = db.zones.length
     branch.warehouseCount = db.warehouses.length
   }
+  syncAccessCounts()
 }
 
 export function resetSettingsMocks(): void {
   db = createDb()
+  refreshCounts()
 }
 
 function requireFound<T>(item: T | undefined, message = 'El registro no existe.'): T {
@@ -1202,5 +1275,136 @@ export const settingsMockRepository = {
     }
     db.schedule = structuredClone(payload.days)
     return { days: structuredClone(db.schedule) }
+  },
+
+  async listUsers(params?: SettingsListParams): Promise<PaginatedResult<StaffUser>> {
+    await wait()
+    syncAccessCounts()
+    let items = db.users.map(presentUser)
+    if (params?.search) {
+      items = items.filter((item) => matchesSearch(`${item.name} ${item.email}`, params.search))
+    }
+    return paginate(items, { ...params, pageSize: params?.pageSize ?? 10 })
+  },
+
+  async createUser(payload: StaffUserPayload): Promise<StaffUser> {
+    await wait()
+    const fields: Record<string, string> = {}
+    if (!payload.name.trim()) fields.name = 'El nombre es obligatorio.'
+    if (!payload.email.trim()) fields.email = 'El correo es obligatorio.'
+    else if (db.users.some((item) => item.email === payload.email.trim().toLowerCase())) {
+      fields.email = 'Ya existe un usuario con este correo.'
+    }
+    if (!payload.password || payload.password.length < 8) fields.password = 'La contraseña debe tener al menos 8 caracteres.'
+    if (payload.roleIds.length < 1) fields.roleIds = 'Selecciona al menos un rol.'
+    if (Object.keys(fields).length > 0) throw new SettingsValidationError(fields)
+    const user: StaffUser = {
+      id: createId('user'),
+      name: payload.name.trim(),
+      email: payload.email.trim().toLowerCase(),
+      isActive: payload.isActive,
+      roleIds: [...payload.roleIds],
+      roles: [],
+    }
+    db.users.unshift(user)
+    syncAccessCounts()
+    return presentUser(user)
+  },
+
+  async updateUser(id: string, payload: StaffUserPayload): Promise<StaffUser> {
+    await wait()
+    const current = requireFound(db.users.find((item) => item.id === id))
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre es obligatorio.' })
+    if (db.users.some((item) => item.id !== id && item.email === payload.email.trim().toLowerCase())) {
+      throw new SettingsValidationError({ email: 'Ya existe un usuario con este correo.' })
+    }
+    if (payload.password && payload.password.length < 8) {
+      throw new SettingsValidationError({ password: 'La contraseña debe tener al menos 8 caracteres.' })
+    }
+    if (payload.roleIds.length < 1) throw new SettingsValidationError({ roleIds: 'Selecciona al menos un rol.' })
+    Object.assign(current, {
+      name: payload.name.trim(),
+      email: payload.email.trim().toLowerCase(),
+      isActive: payload.isActive,
+      roleIds: [...payload.roleIds],
+    })
+    syncAccessCounts()
+    return presentUser(current)
+  },
+
+  async deleteUser(id: string): Promise<void> {
+    await wait()
+    requireFound(db.users.find((item) => item.id === id))
+    db.users = db.users.filter((item) => item.id !== id)
+    syncAccessCounts()
+  },
+
+  async listRoles(): Promise<StaffRole[]> {
+    await wait()
+    syncAccessCounts()
+    return structuredClone(db.roles)
+  },
+
+  async createRole(payload: StaffRolePayload): Promise<StaffRole> {
+    await wait()
+    const fields: Record<string, string> = {}
+    if (!payload.name.trim()) fields.name = 'El nombre del rol es obligatorio.'
+    else if (db.roles.some((item) => item.name.toLowerCase() === payload.name.trim().toLowerCase())) {
+      fields.name = 'Ya existe un rol con este nombre.'
+    }
+    if (payload.permissionIds.length < 1) fields.permissionIds = 'Asigna al menos un permiso.'
+    if (Object.keys(fields).length > 0) throw new SettingsValidationError(fields)
+    const slug = slugify(payload.name) || 'rol'
+    const role: StaffRole = {
+      id: createId('role'),
+      slug,
+      code: slug.toUpperCase(),
+      name: payload.name.trim(),
+      description: payload.description.trim(),
+      isSystem: false,
+      userCount: 0,
+      permissionIds: [...payload.permissionIds],
+    }
+    db.roles.push(role)
+    syncAccessCounts()
+    return structuredClone(role)
+  },
+
+  async updateRole(id: string, payload: StaffRolePayload): Promise<StaffRole> {
+    await wait()
+    const current = requireFound(db.roles.find((item) => item.id === id))
+    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del rol es obligatorio.' })
+    if (db.roles.some((item) => item.id !== id && item.name.toLowerCase() === payload.name.trim().toLowerCase())) {
+      throw new SettingsValidationError({ name: 'Ya existe un rol con este nombre.' })
+    }
+    if (payload.permissionIds.length < 1) {
+      throw new SettingsValidationError({ permissionIds: 'Asigna al menos un permiso.' })
+    }
+    Object.assign(current, {
+      name: payload.name.trim(),
+      description: payload.description.trim(),
+      permissionIds: [...payload.permissionIds],
+    })
+    syncAccessCounts()
+    return structuredClone(current)
+  },
+
+  async deleteRole(id: string): Promise<void> {
+    await wait()
+    const current = requireFound(db.roles.find((item) => item.id === id))
+    if ((SYSTEM_ROLE_SLUGS as readonly string[]).includes(current.slug)) {
+      throw new SettingsValidationError({ id: 'No se puede eliminar un rol del sistema.' })
+    }
+    if (db.users.some((user) => user.roleIds.includes(id))) {
+      throw new SettingsValidationError({ id: 'No se puede eliminar: hay usuarios asignados a este rol.' })
+    }
+    db.roles = db.roles.filter((item) => item.id !== id)
+    syncAccessCounts()
+  },
+
+  async listPermissions(): Promise<StaffPermission[]> {
+    await wait()
+    syncAccessCounts()
+    return structuredClone(db.permissions)
   },
 }
