@@ -12,9 +12,10 @@ import { settingsService } from '@/modules/settings/services/settings.service'
 import { getErrorMessage } from '@/utils/errorHandler'
 import type { PaymentMethod } from '@/modules/settings/types/settings.types'
 
-function methodIcon(code: string) {
-  if (code === 'CASH') return Banknote
-  if (code === 'YAPE' || code === 'PLIN') return Smartphone
+function methodIcon(method: PaymentMethod) {
+  const haystack = `${method.name} ${method.code}`.toLowerCase()
+  if (haystack.includes('efectivo') || haystack.includes('cash') || haystack.includes('caja')) return Banknote
+  if (haystack.includes('yape') || haystack.includes('plin')) return Smartphone
   return CreditCard
 }
 
@@ -85,7 +86,7 @@ export function SettingsPaymentsPage() {
           }
         >
           {methodsQuery.data?.map((method) => {
-            const Icon = methodIcon(method.code)
+            const Icon = methodIcon(method)
             return (
               <div key={method.id} className="settings-payment-row">
                 <div className="settings-payment-row__info">
@@ -206,7 +207,13 @@ function PaymentMethodModal({
       }
     >
       <form className="settings-grid settings-grid--form" onSubmit={(event) => event.preventDefault()}>
-        <Input label="Código" error={form.formState.errors.code?.message} {...form.register('code')} />
+        <Input
+          label="Código"
+          hint={method ? 'Asignado automáticamente al crear el método.' : 'Se genera al guardar (PAG-001, PAG-002, …).'}
+          disabled
+          readOnly
+          value={method?.code || 'Se asignará al guardar'}
+        />
         <Input label="Nombre" error={form.formState.errors.name?.message} {...form.register('name')} />
         <div className="settings-span-2">
           <Input label="Descripción" {...form.register('description')} />

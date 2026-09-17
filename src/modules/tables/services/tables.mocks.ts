@@ -1,4 +1,4 @@
-import { settingsService } from '@/modules/settings/services/settings.service'
+import { settingsMockRepository } from '@/modules/settings/services/settings.mocks'
 import {
   CATALOG_ALLERGENS,
   CATALOG_MODIFIER_GROUPS,
@@ -102,7 +102,7 @@ function requireFound<T>(value: T | undefined, message: string): T {
 }
 
 async function pricing(): Promise<PricingContext> {
-  const [taxes, restaurant] = await Promise.all([settingsService.getTaxes(), settingsService.getRestaurant()])
+  const [taxes, restaurant] = await Promise.all([settingsMockRepository.getTaxes(), settingsMockRepository.getRestaurant()])
   return {
     taxPercent: taxes.igvPercent,
     includeTaxInPrices: taxes.includeTaxInPrices,
@@ -218,7 +218,7 @@ function mapFloorTable(floor: FloorTable): Table {
 }
 
 async function mapTable(floorId: string): Promise<Table> {
-  const floors = await settingsService.listTables()
+  const floors = await settingsMockRepository.listTables()
   const floor = requireFound(
     floors.find((item) => item.id === floorId),
     'La mesa no existe.',
@@ -227,11 +227,11 @@ async function mapTable(floorId: string): Promise<Table> {
 }
 
 async function listMappedTables(): Promise<Table[]> {
-  const floors = await settingsService.listTables()
+  const floors = await settingsMockRepository.listTables()
   return floors.map((floor) => mapFloorTable(floor)).sort((a, b) => a.code.localeCompare(b.code, 'es'))
 }
 
-function buildProduct(dish: Dish, areas: Awaited<ReturnType<typeof settingsService.listKitchenAreas>>): Product {
+function buildProduct(dish: Dish, areas: Awaited<ReturnType<typeof settingsMockRepository.listKitchenAreas>>): Product {
   const area = areas.find((item) => item.id === dish.kitchenAreaId)
   return {
     id: dish.id,
@@ -253,8 +253,8 @@ function buildProduct(dish: Dish, areas: Awaited<ReturnType<typeof settingsServi
 
 async function loadCatalog(): Promise<{ catalog: ProductCatalog; productsById: Map<string, Product> }> {
   const [dishes, areas] = await Promise.all([
-    settingsService.listDishes({ page: 1, pageSize: 100, sortBy: 'name' }),
-    settingsService.listKitchenAreas(),
+    settingsMockRepository.listDishes({ page: 1, pageSize: 100, sortBy: 'name' }),
+    settingsMockRepository.listKitchenAreas(),
   ])
   const products = dishes.items.map((dish) => buildProduct(dish, areas))
   const categoryMap = new Map<string, { id: string; name: string; shortName: string }>()
@@ -605,7 +605,7 @@ export const tablesMockRepository = {
 
   async listPaymentMethods(): Promise<PaymentMethodRef[]> {
     await wait(80)
-    const methods = await settingsService.listPaymentMethods()
+    const methods = await settingsMockRepository.listPaymentMethods()
     return methods
       .filter((method) => method.isActive)
       .map((method) => ({
@@ -881,7 +881,7 @@ export const tablesMockRepository = {
     if (item.status === 'CANCELLED' || item.status === 'SERVED') {
       throw new AppOperationError('Este producto ya no se puede cancelar.')
     }
-    const reasons = await settingsService.listReasons('cancellation')
+    const reasons = await settingsMockRepository.listReasons('cancellation')
     const reason = requireFound(
       reasons.find((row) => row.id === payload.reasonId && row.isActive),
       'Selecciona un motivo de cancelación válido.',

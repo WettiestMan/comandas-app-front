@@ -203,7 +203,13 @@ function ReasonModal({
           ]}
           {...form.register('kind')}
         />
-        <Input label="Código" error={form.formState.errors.code?.message} {...form.register('code')} />
+        <Input
+          label="Código"
+          hint={reason ? 'Asignado automáticamente al crear el motivo.' : 'Se genera al guardar (CAN-001 o MER-001).'}
+          disabled
+          readOnly
+          value={reason?.code || 'Se asignará al guardar'}
+        />
         <Input label="Nombre" error={form.formState.errors.name?.message} {...form.register('name')} />
         <Input label="Descripción" {...form.register('description')} />
         <Checkbox label="Requiere nota al aplicar" {...form.register('requiresNote')} />

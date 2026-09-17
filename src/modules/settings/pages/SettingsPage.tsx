@@ -7,6 +7,7 @@ import {
   Flame,
   ListOrdered,
   Package,
+  Table2,
 } from 'lucide-react'
 import { Tabs } from '@/design-system'
 import { ROUTES } from '@/constants/routes'
@@ -14,6 +15,7 @@ import '@/styles/settings.css'
 
 const SETTINGS_TABS = [
   { key: 'restaurant', label: 'Restaurante & Sedes', to: ROUTES.settingsRestaurant, icon: Building2 },
+  { key: 'tables', label: 'Mesas & Zonas', to: ROUTES.settingsTables, icon: Table2 },
   { key: 'kitchen', label: 'Áreas Cocina & Tiempos', to: ROUTES.settingsKitchen, icon: Flame },
   { key: 'dishes', label: 'Platos & Recetas', to: ROUTES.settingsDishes, icon: CookingPot },
   { key: 'supplies', label: 'Insumos & Almacenes', to: ROUTES.settingsSupplies, icon: Package },

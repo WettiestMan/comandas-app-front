@@ -94,7 +94,7 @@ export function getValidationErrors(error: unknown): Record<string, string> {
   const result: Record<string, string> = {}
   for (const [key, messages] of Object.entries(data.errors)) {
     if (Array.isArray(messages) && typeof messages[0] === 'string') {
-      result[key] = messages[0]
+      result[key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())] = messages[0]
     }
   }
   return result

@@ -50,6 +50,7 @@ export const queryKeys = {
     branches: ['settings', 'branches'] as const,
     kitchenAreas: ['settings', 'kitchen-areas'] as const,
     dishes: ['settings', 'dishes'] as const,
+    dish: (id: string) => ['settings', 'dishes', id] as const,
     supplies: ['settings', 'supplies'] as const,
     warehouses: ['settings', 'warehouses'] as const,
     paymentMethods: ['settings', 'payment-methods'] as const,

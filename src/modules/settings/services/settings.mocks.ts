@@ -4,7 +4,10 @@ import type {
   Branch,
   BranchPayload,
   Dish,
+  DishDetail,
   DishPayload,
+  DishRecipeItem,
+  DishRecipeItemPayload,
   FloorTable,
   FloorTablePayload,
   GeneralSettings,
@@ -41,6 +44,24 @@ function wait(ms = DELAY_MS): Promise<void> {
 
 function createId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`
+}
+
+function nextCorrelative(prefix: string, existing: string[], pad = 3): string {
+  const pattern = new RegExp(`^${prefix}-(\\d+)$`, 'i')
+  let max = 0
+  for (const code of existing) {
+    const match = pattern.exec(code)
+    if (match) max = Math.max(max, Number(match[1]))
+  }
+  return `${prefix}-${String(max + 1).padStart(pad, '0')}`
+}
+
+function skuPrefix(category: string): string {
+  if (category === 'Platos Fuertes / Fondos') return 'PLT'
+  if (category === 'Entradas y Piques') return 'ENT'
+  if (category === 'Bebidas y Coctelería') return 'BEB'
+  if (category === 'Postres') return 'POS'
+  return 'SKU'
 }
 
 function paginate<T>(items: T[], params: SettingsListParams | undefined): PaginatedResult<T> {
@@ -352,6 +373,100 @@ const seedSupplies: Supply[] = [
   { id: 'sup-11', code: 'INS-005', name: 'Tomate Italiano', category: 'Verduras y Hortalizas', unit: 'kg', currentStock: 19.75, minStock: 5, avgCost: 3.8, warehouseId: 'wh-kitchen' },
 ]
 
+interface RecipeRecord {
+  id: string
+  dishId: string
+  supplyId: string
+  quantity: number
+}
+
+function recipeLines(dishId: string, lines: Array<[supplyId: string, quantity: number]>): RecipeRecord[] {
+  return lines.map(([supplyId, quantity], index) => ({
+    id: `${dishId}-ri-${index + 1}`,
+    dishId,
+    supplyId,
+    quantity,
+  }))
+}
+
+const seedRecipeItems: RecipeRecord[] = [
+  ...recipeLines('dish-1', [
+    ['sup-7', 0.18],
+    ['sup-2', 0.08],
+    ['sup-11', 0.08],
+    ['sup-8', 0.2],
+    ['sup-1', 0.15],
+    ['sup-10', 0.03],
+  ]),
+  ...recipeLines('dish-2', [
+    ['sup-3', 0.25],
+    ['sup-6', 0.12],
+    ['sup-2', 0.06],
+  ]),
+  ...recipeLines('dish-3', [
+    ['sup-9', 0.06],
+    ['sup-5', 0.03],
+    ['sup-6', 0.04],
+    ['sup-4', 1],
+  ]),
+  ...recipeLines('dish-4', [
+    ['sup-6', 0.2],
+    ['sup-5', 0.05],
+  ]),
+  ...recipeLines('dish-5', [
+    ['sup-8', 0.2],
+    ['sup-2', 0.06],
+    ['sup-4', 1],
+    ['sup-1', 0.12],
+    ['sup-6', 0.03],
+  ]),
+  ...recipeLines('dish-6', [
+    ['sup-7', 0.16],
+    ['sup-2', 0.04],
+    ['sup-8', 0.15],
+    ['sup-6', 0.03],
+  ]),
+  ...recipeLines('dish-7', [
+    ['sup-8', 0.25],
+    ['sup-4', 1],
+    ['sup-6', 0.04],
+    ['sup-2', 0.04],
+  ]),
+  ...recipeLines('dish-8', [
+    ['sup-1', 0.18],
+    ['sup-3', 0.15],
+    ['sup-2', 0.06],
+    ['sup-11', 0.05],
+    ['sup-6', 0.04],
+    ['sup-8', 0.08],
+    ['sup-10', 0.02],
+  ]),
+  ...recipeLines('dish-9', [
+    ['sup-6', 0.05],
+    ['sup-5', 0.04],
+    ['sup-1', 0.02],
+  ]),
+  ...recipeLines('dish-10', [
+    ['sup-4', 2],
+    ['sup-5', 0.03],
+    ['sup-9', 0.01],
+  ]),
+  ...recipeLines('dish-11', [
+    ['sup-8', 0.3],
+    ['sup-4', 1],
+    ['sup-6', 0.03],
+    ['sup-2', 0.03],
+  ]),
+  ...recipeLines('dish-12', [
+    ['sup-7', 0.16],
+    ['sup-2', 0.07],
+    ['sup-11', 0.07],
+    ['sup-8', 0.18],
+    ['sup-1', 0.12],
+    ['sup-10', 0.025],
+  ]),
+]
+
 const seedPaymentMethods: PaymentMethod[] = [
   { id: 'pay-1', code: 'CASH', name: 'Efectivo (Caja)', description: 'Caja Física', requiresReference: false, allowsChange: true, isActive: true },
   { id: 'pay-2', code: 'VISA', name: 'Tarjeta Visa', description: 'Pasarela / POS', requiresReference: true, allowsChange: false, isActive: true },
@@ -430,6 +545,7 @@ interface SettingsDb {
   branches: Branch[]
   kitchenAreas: KitchenArea[]
   dishes: Dish[]
+  recipeItems: RecipeRecord[]
   warehouses: Warehouse[]
   supplies: Supply[]
   paymentMethods: PaymentMethod[]
@@ -448,6 +564,7 @@ function createDb(): SettingsDb {
     branches: seedBranches,
     kitchenAreas: seedKitchenAreas,
     dishes: seedDishes,
+    recipeItems: seedRecipeItems,
     warehouses: seedWarehouses,
     supplies: seedSupplies,
     paymentMethods: seedPaymentMethods,
@@ -482,6 +599,58 @@ function requireFound<T>(item: T | undefined, message = 'El registro no existe.'
     throw new SettingsValidationError({ id: message })
   }
   return item
+}
+
+function presentRecipeItem(item: RecipeRecord): DishRecipeItem {
+  return { id: item.id, supplyId: item.supplyId, quantity: item.quantity }
+}
+
+function presentDish(dish: Dish): DishDetail {
+  const recipeItems = db.recipeItems.filter((item) => item.dishId === dish.id).map(presentRecipeItem)
+  return { ...structuredClone(dish), recipeItemCount: recipeItems.length, recipeItems }
+}
+
+function presentDishDetail(dish: Dish): DishDetail {
+  return presentDish(dish)
+}
+
+function replaceRecipe(dishId: string, items: DishRecipeItemPayload[] | undefined): void {
+  if (items === undefined) return
+  const fields: Record<string, string> = {}
+  const seen = new Set<string>()
+  for (const [index, item] of items.entries()) {
+    if (!item.supplyId || !db.supplies.some((supply) => supply.id === item.supplyId)) {
+      fields[`recipeItems.${index}.supplyId`] = 'Selecciona un insumo válido.'
+    } else if (seen.has(item.supplyId)) {
+      fields[`recipeItems.${index}.supplyId`] = 'Este insumo ya está en la receta.'
+    }
+    if (!(item.quantity > 0)) {
+      fields[`recipeItems.${index}.quantity`] = 'La cantidad debe ser mayor a 0.'
+    }
+    seen.add(item.supplyId)
+  }
+  if (Object.keys(fields).length > 0) throw new SettingsValidationError(fields)
+  db.recipeItems = db.recipeItems.filter((item) => item.dishId !== dishId)
+  for (const item of items) {
+    db.recipeItems.push({
+      id: createId('ri'),
+      dishId,
+      supplyId: item.supplyId,
+      quantity: item.quantity,
+    })
+  }
+}
+
+function validateTablePayload(payload: FloorTablePayload): Record<string, string> {
+  const fields: Record<string, string> = {}
+  if (!payload.name.trim()) fields.name = 'El nombre de la mesa es obligatorio.'
+  if (!Number.isInteger(payload.seats) || payload.seats < 1) {
+    fields.seats = 'La mesa debe tener al menos 1 asiento.'
+  }
+  if (!db.zones.some((zone) => zone.id === payload.zoneId)) {
+    fields.zoneId = 'Selecciona un ambiente válido.'
+  }
+  return fields
 }
 
 export const settingsMockRepository = {
@@ -612,10 +781,18 @@ export const settingsMockRepository = {
       const right = String(b[sortBy as keyof Dish] ?? '')
       return left.localeCompare(right, 'es') * dir
     })
-    return paginate(items, { ...params, pageSize: params?.pageSize ?? 10 })
+    return paginate(
+      items.map((dish) => presentDish(dish)),
+      { ...params, pageSize: params?.pageSize ?? 10 },
+    )
   },
 
-  async createDish(payload: DishPayload): Promise<Dish> {
+  async getDish(id: string): Promise<DishDetail> {
+    await wait()
+    return presentDishDetail(requireFound(db.dishes.find((item) => item.id === id)))
+  },
+
+  async createDish(payload: DishPayload): Promise<DishDetail> {
     await wait()
     const fields: Record<string, string> = {}
     if (!payload.name.trim()) fields.name = 'El nombre del plato es obligatorio.'
@@ -624,20 +801,22 @@ export const settingsMockRepository = {
     const slug = payload.slug.trim() || slugify(payload.name)
     if (slug && db.dishes.some((item) => item.slug === slug)) fields.slug = 'Ya existe un plato con este slug.'
     if (Object.keys(fields).length > 0) throw new SettingsValidationError(fields)
+    const { recipeItems, ...dishFields } = payload
     const dish: Dish = {
-      ...payload,
+      ...dishFields,
       id: createId('dish'),
       name: payload.name.trim(),
       slug,
-      sku: payload.sku.trim(),
+      sku: nextCorrelative(skuPrefix(payload.category), db.dishes.map((item) => item.sku)),
       description: payload.description.trim(),
-      recipeItemCount: payload.recipeItemCount ?? 0,
+      recipeItemCount: 0,
     }
     db.dishes.unshift(dish)
-    return structuredClone(dish)
+    replaceRecipe(dish.id, recipeItems ?? [])
+    return presentDishDetail(dish)
   },
 
-  async updateDish(id: string, payload: DishPayload): Promise<Dish> {
+  async updateDish(id: string, payload: DishPayload): Promise<DishDetail> {
     await wait()
     const current = requireFound(db.dishes.find((item) => item.id === id))
     if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del plato es obligatorio.' })
@@ -645,18 +824,19 @@ export const settingsMockRepository = {
     if (db.dishes.some((item) => item.slug === slug && item.id !== id)) {
       throw new SettingsValidationError({ slug: 'Ya existe un plato con este slug.' })
     }
+    const { recipeItems, ...dishFields } = payload
     Object.assign(current, {
-      ...payload,
+      ...dishFields,
       name: payload.name.trim(),
       slug,
-      sku: payload.sku.trim(),
+      sku: current.sku,
       description: payload.description.trim(),
-      recipeItemCount: payload.recipeItemCount ?? current.recipeItemCount,
     })
-    return structuredClone(current)
+    replaceRecipe(id, recipeItems)
+    return presentDishDetail(current)
   },
 
-  async duplicateDish(id: string): Promise<Dish> {
+  async duplicateDish(id: string): Promise<DishDetail> {
     await wait()
     const current = requireFound(db.dishes.find((item) => item.id === id))
     const copy: Dish = {
@@ -664,16 +844,23 @@ export const settingsMockRepository = {
       id: createId('dish'),
       name: `${current.name} (copia)`,
       slug: `${current.slug}-copia-${Date.now().toString(36)}`,
-      sku: current.sku ? `${current.sku}-COPY` : '',
+      sku: nextCorrelative(skuPrefix(current.category), db.dishes.map((item) => item.sku)),
     }
     db.dishes.unshift(copy)
-    return structuredClone(copy)
+    replaceRecipe(
+      copy.id,
+      db.recipeItems
+        .filter((item) => item.dishId === current.id)
+        .map((item) => ({ supplyId: item.supplyId, quantity: item.quantity })),
+    )
+    return presentDishDetail(copy)
   },
 
   async deleteDish(id: string): Promise<void> {
     await wait()
     requireFound(db.dishes.find((item) => item.id === id))
     db.dishes = db.dishes.filter((item) => item.id !== id)
+    db.recipeItems = db.recipeItems.filter((item) => item.dishId !== id)
   },
 
   async listWarehouses(): Promise<Warehouse[]> {
@@ -730,12 +917,15 @@ export const settingsMockRepository = {
     await wait()
     const fields: Record<string, string> = {}
     if (!payload.name.trim()) fields.name = 'El nombre del insumo es obligatorio.'
-    if (!payload.code.trim()) fields.code = 'El código es obligatorio.'
-    else if (db.supplies.some((item) => item.code === payload.code.trim())) fields.code = 'Ya existe un insumo con este código.'
     if (payload.minStock < 0) fields.minStock = 'El stock mínimo no puede ser negativo.'
     if (payload.avgCost < 0) fields.avgCost = 'El costo no puede ser negativo.'
     if (Object.keys(fields).length > 0) throw new SettingsValidationError(fields)
-    const supply: Supply = { ...payload, id: createId('sup'), code: payload.code.trim(), name: payload.name.trim() }
+    const supply: Supply = {
+      ...payload,
+      id: createId('sup'),
+      code: nextCorrelative('INS', db.supplies.map((item) => item.code)),
+      name: payload.name.trim(),
+    }
     db.supplies.unshift(supply)
     refreshCounts()
     return structuredClone(supply)
@@ -745,10 +935,7 @@ export const settingsMockRepository = {
     await wait()
     const current = requireFound(db.supplies.find((item) => item.id === id))
     if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del insumo es obligatorio.' })
-    if (db.supplies.some((item) => item.code === payload.code.trim() && item.id !== id)) {
-      throw new SettingsValidationError({ code: 'Ya existe un insumo con este código.' })
-    }
-    Object.assign(current, { ...payload, code: payload.code.trim(), name: payload.name.trim() })
+    Object.assign(current, { ...payload, code: current.code, name: payload.name.trim() })
     refreshCounts()
     return structuredClone(current)
   },
@@ -756,6 +943,9 @@ export const settingsMockRepository = {
   async deleteSupply(id: string): Promise<void> {
     await wait()
     requireFound(db.supplies.find((item) => item.id === id))
+    if (db.recipeItems.some((item) => item.supplyId === id)) {
+      throw new SettingsValidationError({ id: 'No se puede eliminar: el insumo está en una receta.' })
+    }
     db.supplies = db.supplies.filter((item) => item.id !== id)
     refreshCounts()
   },
@@ -769,15 +959,11 @@ export const settingsMockRepository = {
     await wait()
     const fields: Record<string, string> = {}
     if (!payload.name.trim()) fields.name = 'El nombre es obligatorio.'
-    if (!payload.code.trim()) fields.code = 'El código es obligatorio.'
-    else if (db.paymentMethods.some((item) => item.code === payload.code.trim().toUpperCase())) {
-      fields.code = 'Ya existe un método con este código.'
-    }
     if (Object.keys(fields).length > 0) throw new SettingsValidationError(fields)
     const method: PaymentMethod = {
       ...payload,
       id: createId('pay'),
-      code: payload.code.trim().toUpperCase(),
+      code: nextCorrelative('PAG', db.paymentMethods.map((item) => item.code)),
       name: payload.name.trim(),
       description: payload.description.trim(),
     }
@@ -791,7 +977,7 @@ export const settingsMockRepository = {
     if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre es obligatorio.' })
     Object.assign(current, {
       ...payload,
-      code: payload.code.trim().toUpperCase(),
+      code: current.code,
       name: payload.name.trim(),
       description: payload.description.trim(),
     })
@@ -828,15 +1014,12 @@ export const settingsMockRepository = {
     await wait()
     const fields: Record<string, string> = {}
     if (!payload.name.trim()) fields.name = 'El nombre es obligatorio.'
-    if (!payload.code.trim()) fields.code = 'El código es obligatorio.'
-    else if (db.reasons.some((item) => item.code === payload.code.trim().toUpperCase())) {
-      fields.code = 'Ya existe un motivo con este código.'
-    }
     if (Object.keys(fields).length > 0) throw new SettingsValidationError(fields)
+    const prefix = payload.kind === 'waste' ? 'MER' : 'CAN'
     const reason: Reason = {
       ...payload,
       id: createId('reason'),
-      code: payload.code.trim().toUpperCase(),
+      code: nextCorrelative(prefix, db.reasons.filter((item) => item.kind === payload.kind).map((item) => item.code)),
       name: payload.name.trim(),
       description: payload.description.trim(),
     }
@@ -850,7 +1033,7 @@ export const settingsMockRepository = {
     if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre es obligatorio.' })
     Object.assign(current, {
       ...payload,
-      code: payload.code.trim().toUpperCase(),
+      code: current.code,
       name: payload.name.trim(),
       description: payload.description.trim(),
     })
@@ -938,7 +1121,10 @@ export const settingsMockRepository = {
   async createZone(payload: ZonePayload): Promise<Zone> {
     await wait()
     if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del ambiente es obligatorio.' })
-    const zone: Zone = { ...payload, id: createId('zone'), name: payload.name.trim() }
+    if (db.zones.some((item) => item.name.toLowerCase() === payload.name.trim().toLowerCase())) {
+      throw new SettingsValidationError({ name: 'Ya existe un ambiente con este nombre.' })
+    }
+    const zone: Zone = { ...payload, id: createId('zone'), name: payload.name.trim(), description: payload.description.trim() }
     db.zones.push(zone)
     refreshCounts()
     return structuredClone(zone)
@@ -948,14 +1134,19 @@ export const settingsMockRepository = {
     await wait()
     const current = requireFound(db.zones.find((item) => item.id === id))
     if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre del ambiente es obligatorio.' })
-    Object.assign(current, { ...payload, name: payload.name.trim() })
+    if (db.zones.some((item) => item.id !== id && item.name.toLowerCase() === payload.name.trim().toLowerCase())) {
+      throw new SettingsValidationError({ name: 'Ya existe un ambiente con este nombre.' })
+    }
+    Object.assign(current, { ...payload, name: payload.name.trim(), description: payload.description.trim() })
     return structuredClone(current)
   },
 
   async deleteZone(id: string): Promise<void> {
     await wait()
     requireFound(db.zones.find((item) => item.id === id))
-    db.tables = db.tables.filter((item) => item.zoneId !== id)
+    if (db.tables.some((item) => item.zoneId === id)) {
+      throw new SettingsValidationError({ id: 'No se puede eliminar: hay mesas en este ambiente.' })
+    }
     db.zones = db.zones.filter((item) => item.id !== id)
     refreshCounts()
   },
@@ -967,11 +1158,13 @@ export const settingsMockRepository = {
 
   async createTable(payload: FloorTablePayload): Promise<FloorTable> {
     await wait()
-    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre de la mesa es obligatorio.' })
-    if (!db.zones.some((zone) => zone.id === payload.zoneId)) {
-      throw new SettingsValidationError({ zoneId: 'Selecciona un ambiente válido.' })
+    const fields = validateTablePayload(payload)
+    const name = payload.name.trim()
+    if (db.tables.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+      fields.name = 'Ya existe una mesa con este nombre.'
     }
-    const table: FloorTable = { ...payload, id: createId('tbl'), name: payload.name.trim() }
+    if (Object.keys(fields).length > 0) throw new SettingsValidationError(fields)
+    const table: FloorTable = { ...payload, id: createId('tbl'), name }
     db.tables.push(table)
     return structuredClone(table)
   },
@@ -979,8 +1172,13 @@ export const settingsMockRepository = {
   async updateTable(id: string, payload: FloorTablePayload): Promise<FloorTable> {
     await wait()
     const current = requireFound(db.tables.find((item) => item.id === id))
-    if (!payload.name.trim()) throw new SettingsValidationError({ name: 'El nombre de la mesa es obligatorio.' })
-    Object.assign(current, { ...payload, name: payload.name.trim() })
+    const fields = validateTablePayload(payload)
+    const name = payload.name.trim()
+    if (db.tables.some((item) => item.id !== id && item.name.toLowerCase() === name.toLowerCase())) {
+      fields.name = 'Ya existe una mesa con este nombre.'
+    }
+    if (Object.keys(fields).length > 0) throw new SettingsValidationError(fields)
+    Object.assign(current, { ...payload, name })
     return structuredClone(current)
   },
 

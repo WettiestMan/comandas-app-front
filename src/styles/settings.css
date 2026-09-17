@@ -269,10 +269,37 @@
   font-weight: 600;
 }
 
-.settings-check-grid {
+.settings-recipe-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.settings-recipe-row {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-sm);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: end;
+}
+
+.settings-recipe-row__unit {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding-bottom: 0.7rem;
+}
+
+.settings-recipe-empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.settings-recipe-cost {
+  margin: 0.15rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #d97706;
 }
 
 .settings-payment-row,
@@ -475,6 +502,10 @@
 
   .settings-check-grid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .settings-recipe-row {
+    grid-template-columns: minmax(0, 1.8fr) 7.5rem 3.5rem auto;
   }
 
   .settings-map {

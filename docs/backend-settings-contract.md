@@ -80,6 +80,42 @@ Query: `search`, `page`, `pageSize`, `sortBy`, `sortDir` (`asc`|`desc`), más fi
 
 Listados no paginados (sedes, áreas, almacenes, métodos, motivos, estados): `data` es un **array**.
 
+### Códigos correlativos (`code` / `sku`)
+
+El backend **genera** el código en el `POST` (create). El cliente **no lo envía**. En `PUT` el código se conserva; no es editable.
+
+| Recurso | Prefijo | Ejemplo |
+|---------|---------|---------|
+| Insumos | `INS` | `INS-001` |
+| Platos (fondos) | `PLT` | `PLT-001` |
+| Entradas | `ENT` | `ENT-001` |
+| Bebidas | `BEB` | `BEB-001` |
+| Postres | `POS` | `POS-001` |
+| Almacenes | `ALM` | `ALM-001` |
+| Sedes | `SED` | `SED-001` |
+| Métodos de pago | `PAG` | `PAG-001` |
+| Motivos de cancelación | `CAN` | `CAN-001` |
+| Motivos de merma | `MER` | `MER-001` |
+| Mesas (interno) | `MES` | `MES-001` |
+
+El nombre visible de la mesa (`M-01`) lo escribe el usuario. `MES-*` es el código interno único.
+
+### Datos de demostración
+
+En `comandas-app-back`, el catálogo de prueba (restaurante, sede, horario, 4 áreas, 2 zonas, 12 mesas, 3 almacenes, 11 insumos, 12 platos con receta, 5 pagos, IGV, 10 motivos, 5 estados) se instala con:
+
+```bash
+php artisan db:seed --class=SettingsDemoSeeder
+```
+
+O desde cero (roles + usuarios + catálogo):
+
+```bash
+php artisan migrate:fresh --seed
+```
+
+El seeder es **idempotente**: no duplica registros que ya existan por nombre.
+
 ---
 
 ## Pantallas → APIs
@@ -87,6 +123,7 @@ Listados no paginados (sedes, áreas, almacenes, métodos, motivos, estados): `d
 | Pestaña UI | Rutas Laravel |
 |------------|----------------|
 | Restaurante & Sedes | `/settings/restaurant`, `/settings/branches` |
+| Mesas & Zonas | `/settings/tables`, `/settings/zones` |
 | Áreas Cocina & Tiempos | `/settings/kitchen-areas` |
 | Platos & Recetas | `/settings/dishes` (+ áreas para el select) |
 | Insumos & Almacenes | `/settings/warehouses`, `/settings/supplies` |
@@ -94,7 +131,7 @@ Listados no paginados (sedes, áreas, almacenes, métodos, motivos, estados): `d
 | Motivos Cancel. / Merma | `/settings/reasons` |
 | Estados de Pedido | `/settings/order-statuses` |
 
-Checklist y flags generales existen en el servicio pero **no tienen pestaña propia** hoy (el mock deriva el checklist). Zonas, mesas de plano y horario están en el service y **fuera de esta fase de UI**.
+Checklist y flags generales existen en el servicio pero **no tienen pestaña propia** hoy (el mock deriva el checklist). El horario sigue en el service **sin pestaña**. Mesas y zonas se configuran en `/settings/tables`. POST/PUT de mesas envía `zone_id` (obligatorio).
 
 ---
 
@@ -354,7 +391,11 @@ La pantalla “Editar sede” usa este endpoint.
           "Restricciones de Ingredientes"
         ],
         "allergens": ["Bean Soya"],
-        "recipe_item_count": 6
+        "recipe_item_count": 6,
+        "recipe_items": [
+          { "id": "ri-1", "supply_id": "sup-7", "quantity": 0.16 },
+          { "id": "ri-2", "supply_id": "sup-2", "quantity": 0.07 }
+        ]
       }
     ],
     "total": 12,
@@ -366,6 +407,7 @@ La pantalla “Editar sede” usa este endpoint.
 ```
 
 Esta pantalla también llama `GET /api/settings/kitchen-areas` para mostrar el nombre del área.
+El listado **incluye** `recipe_items` porque no hay GET de un plato.
 
 ## 3.2 POST `/api/settings/dishes`
 
@@ -380,30 +422,96 @@ Esta pantalla también llama `GET /api/settings/kitchen-areas` para mostrar el n
   "sale_price": 36.00,
   "cost": 12.00,
   "time_minutes": 18,
-  "sku": "PLT-100",
   "description": "Pechuga deshilachada en crema de ají amarillo.",
   "modifiers": ["Restricciones de Ingredientes"],
   "allergens": ["Milk Lácteos", "Wheat Gluten"]
 }
 ```
 
-`slug` vacío → generarlo. Único. `recipe_item_count` lo calcula el backend (receta); en create puede ser `0`.
+`slug` vacío → generarlo. Único. `sku` lo genera el backend según la categoría (`PLT-001`, `ENT-001`, `BEB-001`, `POS-001`). `recipe_item_count` lo calcula el backend a partir de `recipe_items`. En create, si omites `recipe_items`, queda `0`.
 
-**Response 201:** objeto `dish` completo.
+**Request (con receta):**
 
-**422:** `name`, `category` (enum), `kitchen_area_id` existente, precios ≥ 0, `time_minutes` ≥ 1, `slug` duplicado.
+```json
+{
+  "name": "Ají de Gallina",
+  "slug": "",
+  "category": "Platos Fuertes / Fondos",
+  "kitchen_area_id": "area-hot",
+  "sale_price": 36.00,
+  "cost": 12.00,
+  "time_minutes": 18,
+  "description": "Pechuga deshilachada en crema de ají amarillo.",
+  "modifiers": ["Restricciones de Ingredientes"],
+  "allergens": ["Milk Lácteos", "Wheat Gluten"],
+  "recipe_items": [
+    { "supply_id": "sup-8", "quantity": 0.2 },
+    { "supply_id": "sup-2", "quantity": 0.06 },
+    { "supply_id": "sup-4", "quantity": 1 }
+  ]
+}
+```
+
+Cada ítem: `supply_id` de un insumo existente, `quantity` > 0. Sin insumos duplicados. La unidad es la del insumo.
+
+**Response 201:** objeto `dish` completo, con `recipe_item_count` y `recipe_items` (cada ítem incluye `id`).
+
+**422:** `name`, `category` (enum), `kitchen_area_id` existente, precios ≥ 0, `time_minutes` ≥ 1, `slug` duplicado, `recipe_items.*.supply_id`, `recipe_items.*.quantity`.
 
 ## 3.3 PUT `/api/settings/dishes/{id}`
 
-**Request:** igual que POST. **Response 200:** `dish`.
+**Request:** igual que POST, incluyendo `recipe_items`. Si envías `recipe_items`, **reemplaza** la receta completa (un array vacío la borra). Si omites `recipe_items`, la receta no se toca.
 
-## 3.4 POST `/api/settings/dishes/{id}/duplicate`
+**Response 200:** `dish` con `recipe_items` y `recipe_item_count`.
+
+## 3.4 GET `/api/settings/dishes/{id}`
+
+Laravel **no** expone este show (`405 Method Not Allowed`). El editor usa la fila del listado, que debe incluir `recipe_items`.
+
+Si el backend añade este GET más adelante, el payload es el mismo objeto `dish` del listado.
+
+**Response 200:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "dish-12",
+    "name": "Lomo Saltado",
+    "slug": "lomo-saltado",
+    "category": "Platos Fuertes / Fondos",
+    "kitchen_area_id": "area-hot",
+    "sale_price": 38.00,
+    "cost": 16.00,
+    "time_minutes": 15,
+    "sku": "PLT-005",
+    "description": "Lomo salteado con cebolla, tomate, papas y arroz.",
+    "modifiers": [
+      "Término de Cocción",
+      "Acompañamiento Extra",
+      "Restricciones de Ingredientes"
+    ],
+    "allergens": ["Bean Soya"],
+    "recipe_item_count": 6,
+    "recipe_items": [
+      { "id": "ri-1", "supply_id": "sup-7", "quantity": 0.16 },
+      { "id": "ri-2", "supply_id": "sup-2", "quantity": 0.07 },
+      { "id": "ri-3", "supply_id": "sup-11", "quantity": 0.07 },
+      { "id": "ri-4", "supply_id": "sup-8", "quantity": 0.18 },
+      { "id": "ri-5", "supply_id": "sup-1", "quantity": 0.12 },
+      { "id": "ri-6", "supply_id": "sup-10", "quantity": 0.025 }
+    ]
+  }
+}
+```
+
+## 3.5 POST `/api/settings/dishes/{id}/duplicate`
 
 **Request:** sin body.
 
-**Response 201:** copia con nuevo `id`, `slug` distinto (ej. `lomo-saltado-copia`) y el mismo resto de campos.
+**Response 201:** copia con nuevo `id`, `slug` distinto (ej. `lomo-saltado-copia`), la misma receta (`recipe_items` nuevos `id`) y el mismo resto de campos.
 
-## 3.5 DELETE `/api/settings/dishes/{id}`
+## 3.6 DELETE `/api/settings/dishes/{id}`
 
 **Response 200:** `{ "success": true, "data": null }`
 
@@ -517,7 +625,6 @@ La UI usa `search`, `page`, `pageSize=10`, `sortBy=name`.
 
 ```json
 {
-  "code": "INS-020",
   "name": "Ají Amarillo",
   "category": "Abarrotes y Condimentos",
   "unit": "kg",
@@ -528,11 +635,11 @@ La UI usa `search`, `page`, `pageSize=10`, `sortBy=name`.
 }
 ```
 
-`code` único (case-insensitive / mayúsculas).
+`code` lo genera el backend (`INS-001`, `INS-002`, …). No enviarlo.
 
-**Response 201:** `supply` con `id`.
+**Response 201:** `supply` con `id` y `code`.
 
-**422:** `code` duplicado, `warehouse_id` inexistente, stocks/costos ≥ 0.
+**422:** `warehouse_id` inexistente, stocks/costos ≥ 0.
 
 ## 4.7 PUT `/api/settings/supplies/{id}`
 
@@ -600,7 +707,6 @@ Este listado lo reutiliza el módulo Mesas al cobrar (solo `is_active: true`).
 
 ```json
 {
-  "code": "TRANSF",
   "name": "Transferencia bancaria",
   "description": "Abono a cuenta corriente",
   "requires_reference": true,
@@ -609,7 +715,7 @@ Este listado lo reutiliza el módulo Mesas al cobrar (solo `is_active: true`).
 }
 ```
 
-**Response 201:** método con `id`. **422:** `code` / `name` obligatorios, `code` duplicado.
+**Response 201:** método con `id` y `code` correlativo (`PAG-001`, …). **422:** `name` obligatorio.
 
 ## 5.3 PUT `/api/settings/payment-methods/{id}`
 
@@ -702,7 +808,6 @@ Cancelar items de comanda usa solo `kind=cancellation` y `is_active: true`.
 ```json
 {
   "kind": "cancellation",
-  "code": "CLIENTE_SE_RETIRO",
   "name": "El cliente se retiró",
   "description": "Abandonó la mesa antes de recibir",
   "requires_note": false,
@@ -710,7 +815,7 @@ Cancelar items de comanda usa solo `kind=cancellation` y `is_active: true`.
 }
 ```
 
-**Response 201:** `reason` con `id`. **422:** `kind`, `code`, `name` obligatorios, `code` duplicado.
+**Response 201:** `reason` con `id` y `code` correlativo (`CAN-001` o `MER-001`). **422:** `kind` y `name` obligatorios.
 
 ## 6.3 PUT `/api/settings/reasons/{id}`
 
@@ -826,6 +931,13 @@ Opcional. El mock lo **deriva** del resto de maestros. Si Laravel lo implementa:
       "route": "/settings/restaurant"
     },
     {
+      "key": "tables",
+      "label": "Mesas del salón",
+      "description": "Registra las mesas que se muestran en el módulo operativo.",
+      "complete": true,
+      "route": "/settings/tables"
+    },
+    {
       "key": "kitchen",
       "label": "Áreas de cocina / KDS",
       "description": "Estaciones, tiempos objetivo y semáforos de demora.",
@@ -887,11 +999,13 @@ Hoy **no hay pantalla** que lo edite; el schema ya existe en el frontend.
 
 ---
 
-# 9. Fuera de esta fase de UI (existen en el service)
-
-Ambientes, plano de mesas y horario se retiraron de Configuración. El frontend **sí** lee mesas del mock para el módulo Mesas (`listTables`). Si Laravel las implementa:
+# 9. Zonas, mesas y horario
 
 ## 9.1 Zonas — `/api/settings/zones`
+
+Pantalla: pestaña **Mesas & Zonas**. GET lista, POST/PUT body sin `id`, DELETE por id.
+
+**409** si el ambiente tiene mesas asignadas.
 
 ```json
 {
@@ -902,11 +1016,9 @@ Ambientes, plano de mesas y horario se retiraron de Configuración. El frontend 
 }
 ```
 
-GET lista, POST/PUT body sin `id`, DELETE por id.
+## 9.2 Mesas del salón — `/api/settings/tables`
 
-## 9.2 Mesas de plano — `/api/settings/tables`
-
-Usadas como maestro del salón operativo.
+Maestro del salón operativo. Pantalla: pestaña **Mesas & Zonas**. POST/PUT envía `zone_id` **obligatorio**, más `name`, `seats`, `shape`, `pos_x`, `pos_y`, `is_active`.
 
 ```json
 {
@@ -969,6 +1081,8 @@ GET lista, POST/PUT sin `id`, DELETE por id.
 | `kitchen_area_id` | `kitchenAreaId` |
 | `sale_price` / `time_minutes` | `salePrice` / `timeMinutes` |
 | `recipe_item_count` | `recipeItemCount` |
+| `recipe_items` | `recipeItems` |
+| `supply_id` | `supplyId` |
 | `item_count` | `itemCount` |
 | `current_stock` / `min_stock` / `avg_cost` | `currentStock` / `minStock` / `avgCost` |
 | `warehouse_id` | `warehouseId` |

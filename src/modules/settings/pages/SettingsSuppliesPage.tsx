@@ -227,7 +227,13 @@ function SupplyFormModal({
       }
     >
       <form className="settings-grid settings-grid--form" onSubmit={(event) => event.preventDefault()}>
-        <Input label="Código" error={form.formState.errors.code?.message} {...form.register('code')} />
+        <Input
+          label="Código"
+          hint={supply ? 'Asignado automáticamente al crear el insumo.' : 'Se genera al guardar (INS-001, INS-002, …).'}
+          disabled
+          readOnly
+          value={supply?.code || 'Se asignará al guardar'}
+        />
         <Input label="Nombre" error={form.formState.errors.name?.message} {...form.register('name')} />
         <Select
           label="Categoría"

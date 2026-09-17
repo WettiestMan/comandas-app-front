@@ -4,35 +4,44 @@ import { httpClient } from '@/services/api/httpClient'
 import { settingsMockRepository } from '@/modules/settings/services/settings.mocks'
 import type { ApiResponse } from '@/types/api.types'
 import type { PaginatedResult } from '@/types/pagination.types'
-import type {
-  Branch,
-  BranchPayload,
-  ChecklistItem,
-  Dish,
-  DishPayload,
-  FloorTable,
-  FloorTablePayload,
-  GeneralSettings,
-  KitchenArea,
-  KitchenAreaPayload,
-  OrderStatus,
-  OrderStatusPayload,
-  PaymentMethod,
-  PaymentMethodPayload,
-  Reason,
-  ReasonKind,
-  ReasonPayload,
-  RestaurantSettings,
-  RestaurantSettingsPayload,
-  SettingsListParams,
-  Supply,
-  SupplyPayload,
-  TaxSettings,
-  Warehouse,
-  WarehousePayload,
-  WeeklySchedule,
-  Zone,
-  ZonePayload,
+import {
+  DISH_ALLERGENS,
+  DISH_CATEGORIES,
+  DISH_MODIFIERS,
+  type Branch,
+  type BranchPayload,
+  type ChecklistItem,
+  type Dish,
+  type DishAllergen,
+  type DishCategory,
+  type DishDetail,
+  type DishModifier,
+  type DishPayload,
+  type DishRecipeItem,
+  type FloorTable,
+  type FloorTablePayload,
+  type GeneralSettings,
+  type KitchenArea,
+  type KitchenAreaColor,
+  type KitchenAreaPayload,
+  type OrderStatus,
+  type OrderStatusPayload,
+  type PaymentMethod,
+  type PaymentMethodPayload,
+  type Reason,
+  type ReasonKind,
+  type ReasonPayload,
+  type RestaurantSettings,
+  type RestaurantSettingsPayload,
+  type SettingsListParams,
+  type Supply,
+  type SupplyPayload,
+  type TaxSettings,
+  type Warehouse,
+  type WarehousePayload,
+  type WeeklySchedule,
+  type Zone,
+  type ZonePayload,
 } from '@/modules/settings/types/settings.types'
 import { ROUTES } from '@/constants/routes'
 
@@ -62,10 +71,289 @@ function withId(base: string, id: string): string {
   return `${base}/${id}`
 }
 
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+}
+
+function asRecordList(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.map(asRecord) : []
+}
+
+function pickString(dto: Record<string, unknown>, ...keys: string[]): string {
+  for (const key of keys) {
+    const value = dto[key]
+    if (typeof value === 'string' && value.length > 0) return value
+    if (typeof value === 'number') return String(value)
+  }
+  return ''
+}
+
+function pickNumber(dto: Record<string, unknown>, fallback: number, ...keys: string[]): number {
+  for (const key of keys) {
+    const value = dto[key]
+    if (typeof value === 'number' && Number.isFinite(value)) return value
+    if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) return Number(value)
+  }
+  return fallback
+}
+
+function pickBool(dto: Record<string, unknown>, fallback: boolean, ...keys: string[]): boolean {
+  for (const key of keys) {
+    const value = dto[key]
+    if (typeof value === 'boolean') return value
+    if (value === 1 || value === '1') return true
+    if (value === 0 || value === '0') return false
+  }
+  return fallback
+}
+
+function mapZone(dto: unknown): Zone {
+  const row = asRecord(dto)
+  return {
+    id: pickString(row, 'id'),
+    name: pickString(row, 'name'),
+    description: pickString(row, 'description'),
+    isActive: pickBool(row, true, 'is_active', 'isActive'),
+  }
+}
+
+function zoneToDto(payload: ZonePayload) {
+  return {
+    name: payload.name,
+    description: payload.description,
+    is_active: payload.isActive,
+  }
+}
+
+function mapFloorTable(dto: unknown): FloorTable {
+  const row = asRecord(dto)
+  return {
+    id: pickString(row, 'id'),
+    name: pickString(row, 'name'),
+    zoneId: pickString(row, 'zone_id', 'zoneId'),
+    seats: pickNumber(row, 1, 'seats'),
+    shape: row.shape === 'round' ? 'round' : 'square',
+    posX: pickNumber(row, 1, 'pos_x', 'posX'),
+    posY: pickNumber(row, 1, 'pos_y', 'posY'),
+    isActive: pickBool(row, true, 'is_active', 'isActive'),
+  }
+}
+
+function tableToDto(payload: FloorTablePayload) {
+  return {
+    name: payload.name,
+    zone_id: payload.zoneId,
+    seats: payload.seats,
+    shape: payload.shape,
+    pos_x: payload.posX,
+    pos_y: payload.posY,
+    is_active: payload.isActive,
+  }
+}
+
+function mapPaginated<T>(data: unknown, mapItem: (row: unknown) => T): PaginatedResult<T> {
+  const row = asRecord(data)
+  const meta = asRecord(row.meta)
+  const rawItems = Array.isArray(data) ? data : (row.items ?? row.data)
+  const items = (Array.isArray(rawItems) ? rawItems : []).map(mapItem)
+  const total = pickNumber(row, pickNumber(meta, items.length, 'total'), 'total')
+  const page = pickNumber(row, pickNumber(meta, 1, 'current_page'), 'page')
+  const pageSize = pickNumber(row, pickNumber(meta, items.length || 10, 'per_page'), 'page_size', 'pageSize')
+  const totalPages = pickNumber(
+    row,
+    pickNumber(meta, Math.max(1, Math.ceil(total / (pageSize || 1))), 'last_page'),
+    'total_pages',
+    'totalPages',
+  )
+  return { items, total, page, pageSize, totalPages }
+}
+
+function mapStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+}
+
+function mapRecipeItem(dto: unknown): DishRecipeItem {
+  const row = asRecord(dto)
+  const supplyId = pickString(row, 'supply_id', 'supplyId')
+  return {
+    id: pickString(row, 'id') || `ri-${supplyId}`,
+    supplyId,
+    quantity: pickNumber(row, 0, 'quantity'),
+  }
+}
+
+function mapDish(dto: unknown): DishDetail {
+  const row = asRecord(dto)
+  const category = pickString(row, 'category')
+  const recipeItems = asRecordList(row.recipe_items ?? row.recipeItems)
+    .map(mapRecipeItem)
+    .filter((item) => item.supplyId)
+  return {
+    id: pickString(row, 'id'),
+    name: pickString(row, 'name'),
+    slug: pickString(row, 'slug'),
+    category: (DISH_CATEGORIES as readonly string[]).includes(category) ? (category as DishCategory) : DISH_CATEGORIES[0],
+    kitchenAreaId: pickString(row, 'kitchen_area_id', 'kitchenAreaId'),
+    salePrice: pickNumber(row, 0, 'sale_price', 'salePrice'),
+    cost: pickNumber(row, 0, 'cost'),
+    timeMinutes: pickNumber(row, 0, 'time_minutes', 'timeMinutes'),
+    sku: pickString(row, 'sku'),
+    description: pickString(row, 'description'),
+    modifiers: mapStringArray(row.modifiers).filter((item): item is DishModifier =>
+      (DISH_MODIFIERS as readonly string[]).includes(item),
+    ),
+    allergens: mapStringArray(row.allergens).filter((item): item is DishAllergen =>
+      (DISH_ALLERGENS as readonly string[]).includes(item),
+    ),
+    recipeItemCount: pickNumber(row, recipeItems.length, 'recipe_item_count', 'recipeItemCount'),
+    recipeItems,
+  }
+}
+
+function dishToDto(payload: DishPayload) {
+  return {
+    name: payload.name,
+    slug: payload.slug,
+    category: payload.category,
+    kitchen_area_id: payload.kitchenAreaId,
+    sale_price: payload.salePrice,
+    cost: payload.cost,
+    time_minutes: payload.timeMinutes,
+    description: payload.description,
+    modifiers: payload.modifiers,
+    allergens: payload.allergens,
+    recipe_items: (payload.recipeItems ?? []).map((item) => ({
+      supply_id: item.supplyId,
+      quantity: item.quantity,
+    })),
+  }
+}
+
+const KITCHEN_COLORS: KitchenAreaColor[] = ['red', 'blue', 'green', 'orange', 'purple', 'amber']
+
+function mapKitchenArea(dto: unknown): KitchenArea {
+  const row = asRecord(dto)
+  const color = pickString(row, 'color')
+  return {
+    id: pickString(row, 'id'),
+    name: pickString(row, 'name'),
+    slug: pickString(row, 'slug'),
+    color: KITCHEN_COLORS.includes(color as KitchenAreaColor) ? (color as KitchenAreaColor) : 'red',
+    targetTimeMinutes: pickNumber(row, 15, 'target_time_minutes', 'targetTimeMinutes'),
+    warningPercent: pickNumber(row, 70, 'warning_percent', 'warningPercent'),
+    delayPercent: pickNumber(row, 100, 'delay_percent', 'delayPercent'),
+  }
+}
+
+function mapSupply(dto: unknown): Supply {
+  const row = asRecord(dto)
+  const unit = pickString(row, 'unit')
+  return {
+    id: pickString(row, 'id'),
+    code: pickString(row, 'code'),
+    name: pickString(row, 'name'),
+    category: pickString(row, 'category') as Supply['category'],
+    unit: unit === 'L' || unit === 'und' ? unit : 'kg',
+    currentStock: pickNumber(row, 0, 'current_stock', 'currentStock'),
+    minStock: pickNumber(row, 0, 'min_stock', 'minStock'),
+    avgCost: pickNumber(row, 0, 'avg_cost', 'avgCost'),
+    warehouseId: pickString(row, 'warehouse_id', 'warehouseId'),
+  }
+}
+
+function supplyToDto(payload: SupplyPayload) {
+  return {
+    name: payload.name,
+    category: payload.category,
+    unit: payload.unit,
+    current_stock: payload.currentStock,
+    min_stock: payload.minStock,
+    avg_cost: payload.avgCost,
+    warehouse_id: payload.warehouseId,
+  }
+}
+
+function mapPaymentMethod(dto: unknown): PaymentMethod {
+  const row = asRecord(dto)
+  return {
+    id: pickString(row, 'id'),
+    code: pickString(row, 'code'),
+    name: pickString(row, 'name'),
+    description: pickString(row, 'description'),
+    requiresReference: pickBool(row, false, 'requires_reference', 'requiresReference'),
+    allowsChange: pickBool(row, false, 'allows_change', 'allowsChange'),
+    isActive: pickBool(row, true, 'is_active', 'isActive'),
+  }
+}
+
+function paymentToDto(payload: PaymentMethodPayload) {
+  return {
+    name: payload.name,
+    description: payload.description,
+    requires_reference: payload.requiresReference,
+    allows_change: payload.allowsChange,
+    is_active: payload.isActive,
+  }
+}
+
+function mapReason(dto: unknown): Reason {
+  const row = asRecord(dto)
+  return {
+    id: pickString(row, 'id'),
+    kind: pickString(row, 'kind') === 'waste' ? 'waste' : 'cancellation',
+    code: pickString(row, 'code'),
+    name: pickString(row, 'name'),
+    description: pickString(row, 'description'),
+    requiresNote: pickBool(row, false, 'requires_note', 'requiresNote'),
+    isActive: pickBool(row, true, 'is_active', 'isActive'),
+  }
+}
+
+function reasonToDto(payload: ReasonPayload) {
+  return {
+    kind: payload.kind,
+    name: payload.name,
+    description: payload.description,
+    requires_note: payload.requiresNote,
+    is_active: payload.isActive,
+  }
+}
+
+function mapTaxes(dto: unknown): TaxSettings {
+  const row = asRecord(dto)
+  return {
+    igvPercent: pickNumber(row, 18, 'igv_percent', 'igvPercent'),
+    includeTaxInPrices: pickBool(row, true, 'include_tax_in_prices', 'includeTaxInPrices'),
+    invoicePrefix: pickString(row, 'invoice_prefix', 'invoicePrefix') || 'B001',
+  }
+}
+
+function taxesToDto(payload: TaxSettings) {
+  return {
+    igv_percent: payload.igvPercent,
+    include_tax_in_prices: payload.includeTaxInPrices,
+    invoice_prefix: payload.invoicePrefix,
+  }
+}
+
+function mapWarehouse(dto: unknown): Warehouse {
+  const row = asRecord(dto)
+  const type = pickString(row, 'type')
+  return {
+    id: pickString(row, 'id'),
+    name: pickString(row, 'name'),
+    description: pickString(row, 'description'),
+    type: type === 'COCINA' || type === 'BAR' ? type : 'GENERAL',
+    itemCount: pickNumber(row, 0, 'item_count', 'itemCount'),
+  }
+}
+
 async function buildChecklist(): Promise<ChecklistItem[]> {
-  const [restaurant, branches, areas, dishes, supplies, methods, statuses] = await Promise.all([
+  const [restaurant, branches, zones, tables, areas, dishes, supplies, methods, statuses] = await Promise.all([
     settingsService.getRestaurant(),
     settingsService.listBranches(),
+    settingsService.listZones(),
+    settingsService.listTables(),
     settingsService.listKitchenAreas(),
     settingsService.listDishes({ page: 1, pageSize: 1 }),
     settingsService.listSupplies({ page: 1, pageSize: 1 }),
@@ -87,6 +375,20 @@ async function buildChecklist(): Promise<ChecklistItem[]> {
       description: 'Registra la sucursal principal y sedes adicionales.',
       complete: branches.length > 0,
       route: ROUTES.settingsRestaurant,
+    },
+    {
+      key: 'zones',
+      label: 'Ambientes / zonas',
+      description: 'Crea al menos un ambiente (salón, terraza) para asignar mesas.',
+      complete: zones.length > 0,
+      route: ROUTES.settingsTables,
+    },
+    {
+      key: 'tables',
+      label: 'Mesas del salón',
+      description: 'Registra las mesas que se muestran en el módulo operativo.',
+      complete: tables.length > 0,
+      route: ROUTES.settingsTables,
     },
     {
       key: 'kitchen',
@@ -153,8 +455,10 @@ export const settingsService = {
       ? settingsMockRepository.deleteBranch(id)
       : sendDelete(withId(API_ENDPOINTS.settings.branches, id)),
 
-  listKitchenAreas: (): Promise<KitchenArea[]> =>
-    env.useMocks ? settingsMockRepository.listKitchenAreas() : getJson(API_ENDPOINTS.settings.kitchenAreas),
+  listKitchenAreas: async (): Promise<KitchenArea[]> =>
+    env.useMocks
+      ? settingsMockRepository.listKitchenAreas()
+      : asRecordList(await getJson(API_ENDPOINTS.settings.kitchenAreas)).map(mapKitchenArea),
 
   createKitchenArea: (payload: KitchenAreaPayload): Promise<KitchenArea> =>
     env.useMocks
@@ -171,103 +475,113 @@ export const settingsService = {
       ? settingsMockRepository.deleteKitchenArea(id)
       : sendDelete(withId(API_ENDPOINTS.settings.kitchenAreas, id)),
 
-  listDishes: (params?: SettingsListParams): Promise<PaginatedResult<Dish>> =>
-    env.useMocks ? settingsMockRepository.listDishes(params) : getJson(API_ENDPOINTS.settings.dishes, params),
+  listDishes: async (params?: SettingsListParams): Promise<PaginatedResult<Dish>> =>
+    env.useMocks
+      ? settingsMockRepository.listDishes(params)
+      : mapPaginated(await getJson(API_ENDPOINTS.settings.dishes, params), mapDish),
 
-  createDish: (payload: DishPayload): Promise<Dish> =>
+  getDish: (id: string): Promise<DishDetail> => settingsMockRepository.getDish(id),
+
+  createDish: async (payload: DishPayload): Promise<DishDetail> =>
     env.useMocks
       ? settingsMockRepository.createDish(payload)
-      : sendJson('post', API_ENDPOINTS.settings.dishes, payload),
+      : mapDish(await sendJson('post', API_ENDPOINTS.settings.dishes, dishToDto(payload))),
 
-  updateDish: (id: string, payload: DishPayload): Promise<Dish> =>
+  updateDish: async (id: string, payload: DishPayload): Promise<DishDetail> =>
     env.useMocks
       ? settingsMockRepository.updateDish(id, payload)
-      : sendJson('put', withId(API_ENDPOINTS.settings.dishes, id), payload),
+      : mapDish(await sendJson('put', withId(API_ENDPOINTS.settings.dishes, id), dishToDto(payload))),
 
-  duplicateDish: (id: string): Promise<Dish> =>
+  duplicateDish: async (id: string): Promise<DishDetail> =>
     env.useMocks
       ? settingsMockRepository.duplicateDish(id)
-      : sendJson('post', `${withId(API_ENDPOINTS.settings.dishes, id)}/duplicate`),
+      : mapDish(await sendJson('post', `${withId(API_ENDPOINTS.settings.dishes, id)}/duplicate`)),
 
   deleteDish: (id: string): Promise<void> =>
     env.useMocks ? settingsMockRepository.deleteDish(id) : sendDelete(withId(API_ENDPOINTS.settings.dishes, id)),
 
-  listWarehouses: (): Promise<Warehouse[]> =>
-    env.useMocks ? settingsMockRepository.listWarehouses() : getJson(API_ENDPOINTS.settings.warehouses),
+  listWarehouses: async (): Promise<Warehouse[]> =>
+    env.useMocks
+      ? settingsMockRepository.listWarehouses()
+      : asRecordList(await getJson(API_ENDPOINTS.settings.warehouses)).map(mapWarehouse),
 
-  createWarehouse: (payload: WarehousePayload): Promise<Warehouse> =>
+  createWarehouse: async (payload: WarehousePayload): Promise<Warehouse> =>
     env.useMocks
       ? settingsMockRepository.createWarehouse(payload)
-      : sendJson('post', API_ENDPOINTS.settings.warehouses, payload),
+      : mapWarehouse(await sendJson('post', API_ENDPOINTS.settings.warehouses, payload)),
 
-  updateWarehouse: (id: string, payload: WarehousePayload): Promise<Warehouse> =>
+  updateWarehouse: async (id: string, payload: WarehousePayload): Promise<Warehouse> =>
     env.useMocks
       ? settingsMockRepository.updateWarehouse(id, payload)
-      : sendJson('put', withId(API_ENDPOINTS.settings.warehouses, id), payload),
+      : mapWarehouse(await sendJson('put', withId(API_ENDPOINTS.settings.warehouses, id), payload)),
 
   deleteWarehouse: (id: string): Promise<void> =>
     env.useMocks
       ? settingsMockRepository.deleteWarehouse(id)
       : sendDelete(withId(API_ENDPOINTS.settings.warehouses, id)),
 
-  listSupplies: (params?: SettingsListParams): Promise<PaginatedResult<Supply>> =>
-    env.useMocks ? settingsMockRepository.listSupplies(params) : getJson(API_ENDPOINTS.settings.supplies, params),
+  listSupplies: async (params?: SettingsListParams): Promise<PaginatedResult<Supply>> =>
+    env.useMocks
+      ? settingsMockRepository.listSupplies(params)
+      : mapPaginated(await getJson(API_ENDPOINTS.settings.supplies, params), mapSupply),
 
-  createSupply: (payload: SupplyPayload): Promise<Supply> =>
+  createSupply: async (payload: SupplyPayload): Promise<Supply> =>
     env.useMocks
       ? settingsMockRepository.createSupply(payload)
-      : sendJson('post', API_ENDPOINTS.settings.supplies, payload),
+      : mapSupply(await sendJson('post', API_ENDPOINTS.settings.supplies, supplyToDto(payload))),
 
-  updateSupply: (id: string, payload: SupplyPayload): Promise<Supply> =>
+  updateSupply: async (id: string, payload: SupplyPayload): Promise<Supply> =>
     env.useMocks
       ? settingsMockRepository.updateSupply(id, payload)
-      : sendJson('put', withId(API_ENDPOINTS.settings.supplies, id), payload),
+      : mapSupply(await sendJson('put', withId(API_ENDPOINTS.settings.supplies, id), supplyToDto(payload))),
 
   deleteSupply: (id: string): Promise<void> =>
     env.useMocks
       ? settingsMockRepository.deleteSupply(id)
       : sendDelete(withId(API_ENDPOINTS.settings.supplies, id)),
 
-  listPaymentMethods: (): Promise<PaymentMethod[]> =>
-    env.useMocks ? settingsMockRepository.listPaymentMethods() : getJson(API_ENDPOINTS.settings.paymentMethods),
+  listPaymentMethods: async (): Promise<PaymentMethod[]> =>
+    env.useMocks
+      ? settingsMockRepository.listPaymentMethods()
+      : asRecordList(await getJson(API_ENDPOINTS.settings.paymentMethods)).map(mapPaymentMethod),
 
-  createPaymentMethod: (payload: PaymentMethodPayload): Promise<PaymentMethod> =>
+  createPaymentMethod: async (payload: PaymentMethodPayload): Promise<PaymentMethod> =>
     env.useMocks
       ? settingsMockRepository.createPaymentMethod(payload)
-      : sendJson('post', API_ENDPOINTS.settings.paymentMethods, payload),
+      : mapPaymentMethod(await sendJson('post', API_ENDPOINTS.settings.paymentMethods, paymentToDto(payload))),
 
-  updatePaymentMethod: (id: string, payload: PaymentMethodPayload): Promise<PaymentMethod> =>
+  updatePaymentMethod: async (id: string, payload: PaymentMethodPayload): Promise<PaymentMethod> =>
     env.useMocks
       ? settingsMockRepository.updatePaymentMethod(id, payload)
-      : sendJson('put', withId(API_ENDPOINTS.settings.paymentMethods, id), payload),
+      : mapPaymentMethod(await sendJson('put', withId(API_ENDPOINTS.settings.paymentMethods, id), paymentToDto(payload))),
 
   deletePaymentMethod: (id: string): Promise<void> =>
     env.useMocks
       ? settingsMockRepository.deletePaymentMethod(id)
       : sendDelete(withId(API_ENDPOINTS.settings.paymentMethods, id)),
 
-  getTaxes: (): Promise<TaxSettings> =>
-    env.useMocks ? settingsMockRepository.getTaxes() : getJson(API_ENDPOINTS.settings.taxes),
+  getTaxes: async (): Promise<TaxSettings> =>
+    env.useMocks ? settingsMockRepository.getTaxes() : mapTaxes(await getJson(API_ENDPOINTS.settings.taxes)),
 
-  updateTaxes: (payload: TaxSettings): Promise<TaxSettings> =>
+  updateTaxes: async (payload: TaxSettings): Promise<TaxSettings> =>
     env.useMocks
       ? settingsMockRepository.updateTaxes(payload)
-      : sendJson('put', API_ENDPOINTS.settings.taxes, payload),
+      : mapTaxes(await sendJson('put', API_ENDPOINTS.settings.taxes, taxesToDto(payload))),
 
-  listReasons: (kind?: ReasonKind): Promise<Reason[]> =>
+  listReasons: async (kind?: ReasonKind): Promise<Reason[]> =>
     env.useMocks
       ? settingsMockRepository.listReasons(kind)
-      : getJson(API_ENDPOINTS.settings.reasons, kind ? { kind } : undefined),
+      : asRecordList(await getJson(API_ENDPOINTS.settings.reasons, kind ? { kind } : undefined)).map(mapReason),
 
-  createReason: (payload: ReasonPayload): Promise<Reason> =>
+  createReason: async (payload: ReasonPayload): Promise<Reason> =>
     env.useMocks
       ? settingsMockRepository.createReason(payload)
-      : sendJson('post', API_ENDPOINTS.settings.reasons, payload),
+      : mapReason(await sendJson('post', API_ENDPOINTS.settings.reasons, reasonToDto(payload))),
 
-  updateReason: (id: string, payload: ReasonPayload): Promise<Reason> =>
+  updateReason: async (id: string, payload: ReasonPayload): Promise<Reason> =>
     env.useMocks
       ? settingsMockRepository.updateReason(id, payload)
-      : sendJson('put', withId(API_ENDPOINTS.settings.reasons, id), payload),
+      : mapReason(await sendJson('put', withId(API_ENDPOINTS.settings.reasons, id), reasonToDto(payload))),
 
   deleteReason: (id: string): Promise<void> =>
     env.useMocks
@@ -307,34 +621,36 @@ export const settingsService = {
 
   getChecklist: (): Promise<ChecklistItem[]> => (env.useMocks ? buildChecklist() : getJson(API_ENDPOINTS.settings.checklist)),
 
-  listZones: (): Promise<Zone[]> =>
-    env.useMocks ? settingsMockRepository.listZones() : getJson(API_ENDPOINTS.settings.zones),
+  listZones: async (): Promise<Zone[]> =>
+    env.useMocks ? settingsMockRepository.listZones() : asRecordList(await getJson(API_ENDPOINTS.settings.zones)).map(mapZone),
 
-  createZone: (payload: ZonePayload): Promise<Zone> =>
+  createZone: async (payload: ZonePayload): Promise<Zone> =>
     env.useMocks
       ? settingsMockRepository.createZone(payload)
-      : sendJson('post', API_ENDPOINTS.settings.zones, payload),
+      : mapZone(await sendJson('post', API_ENDPOINTS.settings.zones, zoneToDto(payload))),
 
-  updateZone: (id: string, payload: ZonePayload): Promise<Zone> =>
+  updateZone: async (id: string, payload: ZonePayload): Promise<Zone> =>
     env.useMocks
       ? settingsMockRepository.updateZone(id, payload)
-      : sendJson('put', withId(API_ENDPOINTS.settings.zones, id), payload),
+      : mapZone(await sendJson('put', withId(API_ENDPOINTS.settings.zones, id), zoneToDto(payload))),
 
   deleteZone: (id: string): Promise<void> =>
     env.useMocks ? settingsMockRepository.deleteZone(id) : sendDelete(withId(API_ENDPOINTS.settings.zones, id)),
 
-  listTables: (): Promise<FloorTable[]> =>
-    env.useMocks ? settingsMockRepository.listTables() : getJson(API_ENDPOINTS.settings.tables),
+  listTables: async (): Promise<FloorTable[]> =>
+    env.useMocks
+      ? settingsMockRepository.listTables()
+      : asRecordList(await getJson(API_ENDPOINTS.settings.tables)).map(mapFloorTable),
 
-  createTable: (payload: FloorTablePayload): Promise<FloorTable> =>
+  createTable: async (payload: FloorTablePayload): Promise<FloorTable> =>
     env.useMocks
       ? settingsMockRepository.createTable(payload)
-      : sendJson('post', API_ENDPOINTS.settings.tables, payload),
+      : mapFloorTable(await sendJson('post', API_ENDPOINTS.settings.tables, tableToDto(payload))),
 
-  updateTable: (id: string, payload: FloorTablePayload): Promise<FloorTable> =>
+  updateTable: async (id: string, payload: FloorTablePayload): Promise<FloorTable> =>
     env.useMocks
       ? settingsMockRepository.updateTable(id, payload)
-      : sendJson('put', withId(API_ENDPOINTS.settings.tables, id), payload),
+      : mapFloorTable(await sendJson('put', withId(API_ENDPOINTS.settings.tables, id), tableToDto(payload))),
 
   deleteTable: (id: string): Promise<void> =>
     env.useMocks ? settingsMockRepository.deleteTable(id) : sendDelete(withId(API_ENDPOINTS.settings.tables, id)),

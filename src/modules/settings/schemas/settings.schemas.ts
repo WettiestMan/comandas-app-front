@@ -47,6 +47,11 @@ export const kitchenAreaSchema = z.object({
 
 export type KitchenAreaFormValues = z.infer<typeof kitchenAreaSchema>
 
+export const dishRecipeItemSchema = z.object({
+  supplyId: z.string().min(1, 'Selecciona un insumo'),
+  quantity: z.coerce.number().positive('La cantidad debe ser mayor a 0'),
+})
+
 export const dishSchema = z.object({
   name: z.string().min(1, 'El nombre del plato es obligatorio'),
   slug: z.string(),
@@ -55,16 +60,17 @@ export const dishSchema = z.object({
   salePrice: z.coerce.number().min(0, 'El precio no puede ser negativo'),
   cost: z.coerce.number().min(0, 'El costo no puede ser negativo'),
   timeMinutes: z.coerce.number().min(1, 'El tiempo debe ser mayor a 0'),
-  sku: z.string(),
+  sku: z.string().optional(),
   description: z.string(),
   modifiers: z.array(z.enum(DISH_MODIFIERS)),
   allergens: z.array(z.enum(DISH_ALLERGENS)),
+  recipeItems: z.array(dishRecipeItemSchema),
 })
 
 export type DishFormValues = z.infer<typeof dishSchema>
 
 export const supplySchema = z.object({
-  code: z.string().min(1, 'El código es obligatorio'),
+  code: z.string().optional(),
   name: z.string().min(1, 'El nombre del insumo es obligatorio'),
   category: z.enum(SUPPLY_CATEGORIES),
   unit: z.enum(['kg', 'L', 'und']),
@@ -85,7 +91,7 @@ export const warehouseSchema = z.object({
 export type WarehouseFormValues = z.infer<typeof warehouseSchema>
 
 export const paymentMethodSchema = z.object({
-  code: z.string().min(1, 'El código es obligatorio'),
+  code: z.string().optional(),
   name: z.string().min(1, 'El nombre es obligatorio'),
   description: z.string(),
   requiresReference: z.boolean(),
@@ -105,7 +111,7 @@ export type TaxFormValues = z.infer<typeof taxSchema>
 
 export const reasonSchema = z.object({
   kind: z.enum(['cancellation', 'waste']),
-  code: z.string().min(1, 'El código es obligatorio'),
+  code: z.string().optional(),
   name: z.string().min(1, 'El nombre es obligatorio'),
   description: z.string(),
   requiresNote: z.boolean(),
@@ -151,6 +157,20 @@ export const floorTableSchema = z.object({
 })
 
 export type FloorTableFormValues = z.infer<typeof floorTableSchema>
+
+export const salonTableSchema = z.object({
+  name: z.string().min(1, 'El nombre de la mesa es obligatorio'),
+  zoneId: z.string().min(1, 'Selecciona un ambiente'),
+  seats: z.coerce
+    .number()
+    .int('La capacidad debe ser un número entero')
+    .min(1, 'La mesa debe tener al menos 1 asiento')
+    .max(20, 'Máximo 20 asientos'),
+  shape: z.enum(['square', 'round']),
+  isActive: z.boolean(),
+})
+
+export type SalonTableFormValues = z.infer<typeof salonTableSchema>
 
 export const scheduleDaySchema = z.object({
   weekday: z.union([

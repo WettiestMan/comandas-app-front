@@ -20,6 +20,7 @@ export const ROUTES = {
   users: '/users',
   settings: '/settings',
   settingsRestaurant: '/settings/restaurant',
+  settingsTables: '/settings/tables',
   settingsKitchen: '/settings/kitchen',
   settingsDishes: '/settings/dishes',
   settingsSupplies: '/settings/supplies',

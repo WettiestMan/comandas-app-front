@@ -96,10 +96,24 @@ export interface Dish {
   modifiers: DishModifier[]
   allergens: DishAllergen[]
   recipeItemCount: number
+  recipeItems?: DishRecipeItem[]
 }
 
-export type DishPayload = Omit<Dish, 'id' | 'recipeItemCount'> & {
-  recipeItemCount?: number
+export interface DishRecipeItem {
+  id: string
+  supplyId: string
+  quantity: number
+}
+
+export type DishRecipeItemPayload = Omit<DishRecipeItem, 'id'>
+
+export interface DishDetail extends Dish {
+  recipeItems: DishRecipeItem[]
+}
+
+export type DishPayload = Omit<Dish, 'id' | 'sku' | 'recipeItemCount' | 'recipeItems'> & {
+  sku?: string
+  recipeItems?: DishRecipeItemPayload[]
 }
 
 export const SUPPLY_CATEGORIES = [
@@ -133,7 +147,7 @@ export interface Supply {
   warehouseId: string
 }
 
-export type SupplyPayload = Omit<Supply, 'id'>
+export type SupplyPayload = Omit<Supply, 'id' | 'code'> & { code?: string }
 
 export type WarehouseType = 'GENERAL' | 'COCINA' | 'BAR'
 
@@ -157,7 +171,7 @@ export interface PaymentMethod {
   isActive: boolean
 }
 
-export type PaymentMethodPayload = Omit<PaymentMethod, 'id'>
+export type PaymentMethodPayload = Omit<PaymentMethod, 'id' | 'code'> & { code?: string }
 
 export interface TaxSettings {
   igvPercent: number
@@ -177,7 +191,7 @@ export interface Reason {
   isActive: boolean
 }
 
-export type ReasonPayload = Omit<Reason, 'id'>
+export type ReasonPayload = Omit<Reason, 'id' | 'code'> & { code?: string }
 
 export type OrderStatusColor = 'blue' | 'orange' | 'green' | 'slate' | 'red' | 'purple'
 

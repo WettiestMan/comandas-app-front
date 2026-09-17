@@ -23,33 +23,119 @@ describe('settings mock repository', () => {
 
     expect(created.id).toMatch(/^dish-/)
     expect(created.slug).toBe('aji-de-gallina')
+    expect(created.sku).toMatch(/^PLT-\d+$/)
 
     const list = await settingsMockRepository.listDishes({ search: 'Gallina', page: 1, pageSize: 10 })
     expect(list.items.some((item) => item.id === created.id)).toBe(true)
     expect(list.total).toBeGreaterThan(0)
   })
 
-  it('rejects duplicate supply codes', async () => {
+  it('associates recipe supplies to a dish and derives the recipe count', async () => {
+    const created = await settingsMockRepository.createDish({
+      name: 'Causa de Atún',
+      slug: '',
+      category: 'Entradas y Piques',
+      kitchenAreaId: 'area-cold',
+      salePrice: 22,
+      cost: 7,
+      timeMinutes: 10,
+      sku: 'ENT-100',
+      description: '',
+      modifiers: [],
+      allergens: [],
+      recipeItems: [
+        { supplyId: 'sup-8', quantity: 0.25 },
+        { supplyId: 'sup-4', quantity: 1 },
+      ],
+    })
+
+    expect(created.recipeItemCount).toBe(2)
+    expect(created.recipeItems).toHaveLength(2)
+
+    const detail = await settingsMockRepository.getDish(created.id)
+    expect(detail.recipeItems.map((item) => item.supplyId)).toEqual(['sup-8', 'sup-4'])
+
+    const listed = await settingsMockRepository.listDishes({ search: 'Causa de Atún', page: 1, pageSize: 10 })
+    expect(listed.items[0]?.recipeItemCount).toBe(2)
+
     await expect(
-      settingsMockRepository.createSupply({
-        code: 'INS-007',
-        name: 'Arroz duplicado',
-        category: 'Abarrotes y Condimentos',
-        unit: 'kg',
-        currentStock: 1,
-        minStock: 1,
-        avgCost: 1,
-        warehouseId: 'wh-central',
+      settingsMockRepository.createDish({
+        name: 'Receta inválida',
+        slug: '',
+        category: 'Entradas y Piques',
+        kitchenAreaId: 'area-cold',
+        salePrice: 10,
+        cost: 1,
+        timeMinutes: 5,
+        sku: '',
+        description: '',
+        modifiers: [],
+        allergens: [],
+        recipeItems: [
+          { supplyId: 'sup-8', quantity: 0.1 },
+          { supplyId: 'sup-8', quantity: 0.2 },
+        ],
       }),
-    ).rejects.toMatchObject({ fields: { code: expect.any(String) } })
+    ).rejects.toMatchObject({ fields: { 'recipeItems.1.supplyId': expect.any(String) } })
+  })
+
+  it('auto-generates correlative supply codes', async () => {
+    const created = await settingsMockRepository.createSupply({
+      name: 'Ají Amarillo',
+      category: 'Abarrotes y Condimentos',
+      unit: 'kg',
+      currentStock: 8,
+      minStock: 2,
+      avgCost: 9.5,
+      warehouseId: 'wh-central',
+    })
+
+    expect(created.code).toMatch(/^INS-\d+$/)
+    expect(created.code).not.toBe('INS-007')
+  })
+
+  it('creates a salon table and rejects duplicate names', async () => {
+    const created = await settingsMockRepository.createTable({
+      name: 'M-20',
+      zoneId: 'zone-1',
+      seats: 4,
+      shape: 'square',
+      posX: 5,
+      posY: 1,
+      isActive: true,
+    })
+
+    expect(created.id).toMatch(/^tbl-/)
+    expect(created.name).toBe('M-20')
+
+    const list = await settingsMockRepository.listTables()
+    expect(list.some((item) => item.id === created.id)).toBe(true)
+
+    await expect(
+      settingsMockRepository.createTable({
+        name: 'm-20',
+        zoneId: 'zone-1',
+        seats: 2,
+        shape: 'round',
+        posX: 6,
+        posY: 1,
+        isActive: true,
+      }),
+    ).rejects.toMatchObject({ fields: { name: expect.any(String) } })
+  })
+
+  it('rejects deleting a zone that still has tables', async () => {
+    await expect(settingsMockRepository.deleteZone('zone-1')).rejects.toMatchObject({
+      fields: { id: expect.any(String) },
+    })
   })
 
   it('toggles payment method persistence in session', async () => {
     const methods = await settingsMockRepository.listPaymentMethods()
-    const plin = methods.find((item) => item.code === 'PLIN')
+    const plin = methods.find((item) => item.name.includes('Plin'))
     expect(plin?.isActive).toBe(false)
     if (!plin) {
-      throw new Error('expected PLIN seed')
+      throw new Error('expected Plin seed')
     }
 
     const updated = await settingsMockRepository.updatePaymentMethod(plin.id, { ...plin, isActive: true })

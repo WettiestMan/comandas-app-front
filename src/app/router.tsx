@@ -31,6 +31,7 @@ const loadReportsPage = () => import('@/modules/reports/pages/ReportsPage')
 const loadUsersPage = () => import('@/modules/users/pages/UsersPage')
 const loadSettingsPage = () => import('@/modules/settings/pages/SettingsPage')
 const loadSettingsRestaurantPage = () => import('@/modules/settings/pages/SettingsRestaurantPage')
+const loadSettingsTablesPage = () => import('@/modules/settings/pages/SettingsTablesPage')
 const loadSettingsKitchenPage = () => import('@/modules/settings/pages/SettingsKitchenPage')
 const loadSettingsDishesPage = () => import('@/modules/settings/pages/SettingsDishesPage')
 const loadSettingsSuppliesPage = () => import('@/modules/settings/pages/SettingsSuppliesPage')
@@ -268,6 +269,13 @@ export const router = createBrowserRouter([
                     lazy: async () => {
                       const module = await loadSettingsRestaurantPage()
                       return { Component: module.SettingsRestaurantPage }
+                    },
+                  },
+                  {
+                    path: 'tables',
+                    lazy: async () => {
+                      const module = await loadSettingsTablesPage()
+                      return { Component: module.SettingsTablesPage }
                     },
                   },
                   {

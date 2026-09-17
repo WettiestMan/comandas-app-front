@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useFieldArray, useForm, useWatch, type Control, type FieldErrors, type UseFormRegister } from 'react-hook-form'
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react'
-import { Badge, Button, Checkbox, ConfirmDialog, Input, Modal, SearchInput, Select, Table, Textarea } from '@/design-system'
+import { Button, Checkbox, ConfirmDialog, Input, Modal, SearchInput, Select, Table, Textarea } from '@/design-system'
 import { queryKeys } from '@/constants/queryKeys'
+import { ROUTES } from '@/constants/routes'
 import { SettingsFeedback } from '@/modules/settings/components/SettingsFeedback'
 import { SettingsPager } from '@/modules/settings/components/SettingsPager'
 import { SettingsSection } from '@/modules/settings/components/SettingsSection'
@@ -19,6 +20,7 @@ import {
   DISH_MODIFIERS,
   type Dish,
   type KitchenArea,
+  type Supply,
 } from '@/modules/settings/types/settings.types'
 
 export function SettingsDishesPage() {
@@ -103,18 +105,23 @@ export function SettingsDishesPage() {
                 )
               },
             },
-            { key: 'price', header: 'Precio', render: (row) => <span className="settings-price">{formatCurrency(row.salePrice)}</span> },
-            { key: 'time', header: 'Tiempo', render: (row) => `${row.timeMinutes} min` },
+            { key: 'price', header: 'Precio', render: (row) => <span className="settings-price">{formatCurrency(row.salePrice ?? 0)}</span> },
+            { key: 'time', header: 'Tiempo', render: (row) => `${row.timeMinutes ?? 0} min` },
             {
               key: 'recipe',
               header: 'Receta',
-              render: (row) => <span className="settings-recipe">✓ {row.recipeItemCount} insumo(s)</span>,
+              render: (row) =>
+                (row.recipeItemCount ?? 0) > 0 ? (
+                  <span className="settings-recipe">✓ {row.recipeItemCount} insumo(s)</span>
+                ) : (
+                  <span className="settings-muted">Sin receta</span>
+                ),
             },
             {
               key: 'allergens',
               header: 'Alérgenos',
               render: (row) =>
-                row.allergens.length > 0 ? (
+                (row.allergens ?? []).length > 0 ? (
                   <span className="settings-allergen">{row.allergens.join(', ')}</span>
                 ) : (
                   '—'
@@ -156,6 +163,7 @@ export function SettingsDishesPage() {
       </SettingsSection>
 
       <DishFormModal
+        key={editor === 'new' ? 'new' : editor?.id ?? 'closed'}
         open={editor !== null}
         dish={editor === 'new' ? null : editor}
         areas={areas}
@@ -183,6 +191,8 @@ export function SettingsDishesPage() {
   )
 }
 
+const EMPTY_RECIPE_ITEMS: DishFormValues['recipeItems'] = []
+
 function DishFormModal({
   open,
   dish,
@@ -196,6 +206,14 @@ function DishFormModal({
   onClose: () => void
   onSaved: () => void
 }) {
+  const suppliesQuery = useQuery({
+    queryKey: [...queryKeys.settings.supplies, 'recipe-picker'],
+    queryFn: () => settingsService.listSupplies({ page: 1, pageSize: 200, sortBy: 'name' }),
+    enabled: open,
+  })
+
+  const supplies = suppliesQuery.data?.items ?? []
+
   const form = useForm<DishFormValues>({
     resolver: settingsResolver<DishFormValues>(dishSchema),
     values: {
@@ -210,11 +228,18 @@ function DishFormModal({
       description: dish?.description ?? '',
       modifiers: dish?.modifiers ?? [],
       allergens: dish?.allergens ?? [],
+      recipeItems: dish
+        ? (dish.recipeItems ?? []).map((item) => ({
+            supplyId: item.supplyId,
+            quantity: item.quantity,
+          }))
+        : EMPTY_RECIPE_ITEMS,
     },
   })
   const { applyFormErrors } = useSettingsFeedback()
-  const modifiers = form.watch('modifiers')
-  const allergens = form.watch('allergens')
+  const modifiers = useWatch({ control: form.control, name: 'modifiers' }) ?? []
+  const allergens = useWatch({ control: form.control, name: 'allergens' }) ?? []
+  const { fields, append, remove } = useFieldArray({ control: form.control, name: 'recipeItems' })
 
   const mutation = useMutation({
     mutationFn: (values: DishFormValues) =>
@@ -228,12 +253,19 @@ function DishFormModal({
     form.setValue(field, next as never, { shouldDirty: true })
   }
 
+  function addRecipeLine() {
+    const used = new Set(form.getValues('recipeItems').map((item) => item.supplyId))
+    const nextSupply = supplies.find((item) => !used.has(item.id))
+    if (!nextSupply) return
+    append({ supplyId: nextSupply.id, quantity: 0.1 })
+  }
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       size="lg"
-      title="Crear Nuevo Plato / Producto"
+      title={dish ? `Editar ${dish.name}` : 'Crear Nuevo Plato / Producto'}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>
@@ -251,64 +283,189 @@ function DishFormModal({
         </>
       }
     >
-      <form className="settings-grid settings-grid--form" onSubmit={(event) => event.preventDefault()}>
-        <Input
-          label="Nombre del Plato"
-          error={form.formState.errors.name?.message}
-          {...form.register('name')}
-          onBlur={(event) => {
-            void form.register('name').onBlur(event)
-            if (!form.getValues('slug')) form.setValue('slug', slugify(event.target.value))
-          }}
-        />
-        <Input label="Slug URL" error={form.formState.errors.slug?.message} {...form.register('slug')} />
-        <Select
-          label="Categoría"
-          options={DISH_CATEGORIES.map((item) => ({ value: item, label: item }))}
-          error={form.formState.errors.category?.message}
-          {...form.register('category')}
-        />
-        <Select
-          label="Área Cocina KDS"
-          options={areas.map((area) => ({ value: area.id, label: area.name }))}
-          error={form.formState.errors.kitchenAreaId?.message}
-          {...form.register('kitchenAreaId')}
-        />
-        <Input label="Precio Venta (PEN)" type="number" step="0.01" error={form.formState.errors.salePrice?.message} {...form.register('salePrice')} />
-        <Input label="Costo (PEN)" type="number" step="0.01" error={form.formState.errors.cost?.message} {...form.register('cost')} />
-        <Input label="Tiempo (Min)" type="number" error={form.formState.errors.timeMinutes?.message} {...form.register('timeMinutes')} />
-        <Input label="SKU" error={form.formState.errors.sku?.message} {...form.register('sku')} />
-        <div className="settings-span-2">
-          <Textarea label="Descripción" rows={3} {...form.register('description')} />
-        </div>
-        <div className="settings-span-2">
-          <p className="ds-input__label">Modificadores</p>
-          <div className="settings-check-grid">
-            {DISH_MODIFIERS.map((item) => (
-              <Checkbox
-                key={item}
-                label={item}
-                checked={modifiers.includes(item)}
-                onChange={() => toggleValue('modifiers', item, modifiers)}
-              />
-            ))}
+        <form className="settings-grid settings-grid--form" onSubmit={(event) => event.preventDefault()}>
+          <Input
+            label="Nombre del Plato"
+            error={form.formState.errors.name?.message}
+            {...form.register('name')}
+            onBlur={(event) => {
+              void form.register('name').onBlur(event)
+              if (!form.getValues('slug')) form.setValue('slug', slugify(event.target.value))
+            }}
+          />
+          <Input label="Slug URL" error={form.formState.errors.slug?.message} {...form.register('slug')} />
+          <Select
+            label="Categoría"
+            options={DISH_CATEGORIES.map((item) => ({ value: item, label: item }))}
+            error={form.formState.errors.category?.message}
+            {...form.register('category')}
+          />
+          <Select
+            label="Área Cocina KDS"
+            options={areas.map((area) => ({ value: area.id, label: area.name }))}
+            error={form.formState.errors.kitchenAreaId?.message}
+            {...form.register('kitchenAreaId')}
+          />
+          <Input label="Precio Venta (PEN)" type="number" step="0.01" error={form.formState.errors.salePrice?.message} {...form.register('salePrice')} />
+          <Input label="Costo (PEN)" type="number" step="0.01" error={form.formState.errors.cost?.message} {...form.register('cost')} />
+          <Input label="Tiempo (Min)" type="number" error={form.formState.errors.timeMinutes?.message} {...form.register('timeMinutes')} />
+          <Input
+            label="SKU"
+            hint={dish ? 'Asignado automáticamente al crear el plato.' : 'Se genera al guardar según la categoría (PLT, ENT, BEB, POS).'}
+            disabled
+            readOnly
+            value={dish?.sku || 'Se asignará al guardar'}
+          />
+          <div className="settings-span-2">
+            <Textarea label="Descripción" rows={3} {...form.register('description')} />
           </div>
-        </div>
-        <div className="settings-span-2">
-          <p className="ds-input__label">Alérgenos</p>
-          <div className="settings-check-grid">
-            {DISH_ALLERGENS.map((item) => (
-              <Checkbox
-                key={item}
-                label={item}
-                checked={allergens.includes(item)}
-                onChange={() => toggleValue('allergens', item, allergens)}
+          <div className="settings-span-2">
+            {suppliesQuery.isError ? (
+              <p className="settings-recipe-empty">
+                No se pudieron cargar los insumos. {getErrorMessage(suppliesQuery.error)}
+              </p>
+            ) : suppliesQuery.isFetched ? (
+              <RecipeItemsEditor
+                control={form.control}
+                register={form.register}
+                errors={form.formState.errors}
+                fields={fields}
+                supplies={supplies}
+                onAdd={addRecipeLine}
+                onRemove={remove}
               />
-            ))}
+            ) : (
+              <p className="settings-muted">Cargando insumos de receta…</p>
+            )}
           </div>
-        </div>
-        {dish ? <Badge variant="info">Editando receta con {dish.recipeItemCount} insumo(s)</Badge> : null}
-      </form>
+          <div className="settings-span-2">
+            <p className="ds-input__label">Modificadores</p>
+            <div className="settings-check-grid">
+              {DISH_MODIFIERS.map((item) => (
+                <Checkbox
+                  key={item}
+                  label={item}
+                  checked={modifiers.includes(item)}
+                  onChange={() => toggleValue('modifiers', item, modifiers)}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="settings-span-2">
+            <p className="ds-input__label">Alérgenos</p>
+            <div className="settings-check-grid">
+              {DISH_ALLERGENS.map((item) => (
+                <Checkbox
+                  key={item}
+                  label={item}
+                  checked={allergens.includes(item)}
+                  onChange={() => toggleValue('allergens', item, allergens)}
+                />
+              ))}
+            </div>
+          </div>
+        </form>
     </Modal>
+  )
+}
+
+function RecipeItemsEditor({
+  control,
+  register,
+  errors,
+  fields,
+  supplies,
+  onAdd,
+  onRemove,
+}: {
+  control: Control<DishFormValues>
+  register: UseFormRegister<DishFormValues>
+  errors: FieldErrors<DishFormValues>
+  fields: Array<{ id: string }>
+  supplies: Supply[]
+  onAdd: () => void
+  onRemove: (index: number) => void
+}) {
+  const items = useWatch({ control, name: 'recipeItems' }) ?? []
+  const usedIds = new Set(items.map((item) => item.supplyId))
+  const canAdd = supplies.some((supply) => !usedIds.has(supply.id))
+  const estimatedCost = items.reduce((total, item) => {
+    const supply = supplies.find((entry) => entry.id === item.supplyId)
+    return total + (Number(item.quantity) || 0) * (supply?.avgCost ?? 0)
+  }, 0)
+
+  return (
+    <div>
+      <div className="settings-card__header" style={{ marginBottom: '0.75rem' }}>
+        <div>
+          <p className="ds-input__label">Receta (insumos)</p>
+          <p className="settings-muted">Insumos que descuenta el inventario al vender este plato.</p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          onClick={onAdd}
+          disabled={!canAdd}
+          title={
+            canAdd
+              ? undefined
+              : supplies.length === 0
+                ? 'Registra insumos en Insumos & Almacenes para habilitar este botón'
+                : 'Ya están todos los insumos en la receta'
+          }
+        >
+          <Plus size={16} aria-hidden /> Agregar insumo
+        </Button>
+      </div>
+      {supplies.length === 0 ? (
+        <p className="settings-recipe-empty">
+          No hay insumos en el catálogo. Créalos en{' '}
+          <a href={ROUTES.settingsSupplies}>Insumos & Almacenes</a> para armar la receta de este plato.
+        </p>
+      ) : null}
+      {fields.length === 0 && supplies.length > 0 ? (
+        <p className="settings-recipe-empty">Aún no hay insumos. Agrega los que componen este plato.</p>
+      ) : null}
+      <div className="settings-recipe-list">
+        {fields.map((field, index) => {
+          const selected = supplies.find((supply) => supply.id === items[index]?.supplyId)
+          const options = supplies
+            .filter((supply) => supply.id === items[index]?.supplyId || !usedIds.has(supply.id))
+            .map((supply) => ({ value: supply.id, label: `${supply.name} (${supply.unit})` }))
+          return (
+            <div key={field.id} className="settings-recipe-row">
+              <Select
+                label={index === 0 ? 'Insumo' : undefined}
+                placeholder="Selecciona un insumo"
+                options={options}
+                error={errors.recipeItems?.[index]?.supplyId?.message}
+                {...register(`recipeItems.${index}.supplyId`)}
+              />
+              <Input
+                label={index === 0 ? 'Cantidad' : undefined}
+                type="number"
+                min={0.001}
+                step="0.01"
+                error={errors.recipeItems?.[index]?.quantity?.message}
+                {...register(`recipeItems.${index}.quantity`)}
+              />
+              <span className="settings-recipe-row__unit">{selected?.unit ?? '—'}</span>
+              <button
+                type="button"
+                className="settings-icon-button--ghost settings-icon-button--danger"
+                aria-label="Quitar insumo de la receta"
+                onClick={() => onRemove(index)}
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          )
+        })}
+      </div>
+      {fields.length > 0 ? (
+        <p className="settings-recipe-cost">Costo estimado de receta: {formatCurrency(estimatedCost)}</p>
+      ) : null}
+    </div>
   )
 }
