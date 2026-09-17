@@ -143,4 +143,34 @@ describe('settings mock repository', () => {
     const again = await settingsMockRepository.listPaymentMethods()
     expect(again.find((item) => item.id === plin.id)?.isActive).toBe(true)
   })
+
+  it('creates a user with a role and assigns permissions to a new role', async () => {
+    const roles = await settingsMockRepository.listRoles()
+    const mesero = roles.find((item) => item.slug === 'mesero')
+    expect(mesero).toBeTruthy()
+    if (!mesero) throw new Error('expected mesero role')
+
+    const created = await settingsMockRepository.createUser({
+      name: 'Lucia Mesa',
+      email: 'lucia@restaurante.com',
+      password: 'password1',
+      isActive: true,
+      roleIds: [mesero.id],
+    })
+    expect(created.roles[0]?.name).toBe('Mesero')
+
+    const permissions = await settingsMockRepository.listPermissions()
+    const kds = permissions.filter((item) => item.group === 'Cocina').map((item) => item.id)
+    const role = await settingsMockRepository.createRole({
+      name: 'KDS Extra',
+      description: 'Solo cocina',
+      permissionIds: kds,
+    })
+    expect(role.code).toBe('KDS-EXTRA')
+    expect(role.isSystem).toBe(false)
+
+    await expect(settingsMockRepository.deleteRole(mesero.id)).rejects.toMatchObject({
+      fields: { id: expect.any(String) },
+    })
+  })
 })

@@ -62,5 +62,8 @@ export const queryKeys = {
     zones: ['settings', 'zones'] as const,
     tables: ['settings', 'tables'] as const,
     schedule: ['settings', 'schedule'] as const,
+    users: ['settings', 'users'] as const,
+    roles: ['settings', 'roles'] as const,
+    permissions: ['settings', 'permissions'] as const,
   },
 } as const

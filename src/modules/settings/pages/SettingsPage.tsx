@@ -5,9 +5,12 @@ import {
   CookingPot,
   CreditCard,
   Flame,
+  KeyRound,
   ListOrdered,
   Package,
+  Shield,
   Table2,
+  Users,
 } from 'lucide-react'
 import { Tabs } from '@/design-system'
 import { ROUTES } from '@/constants/routes'
@@ -22,6 +25,9 @@ const SETTINGS_TABS = [
   { key: 'payments', label: 'Pagos & Impuestos', to: ROUTES.settingsPayments, icon: CreditCard },
   { key: 'reasons', label: 'Motivos Cancel. / Merma', to: ROUTES.settingsReasons, icon: AlertTriangle },
   { key: 'statuses', label: 'Estados de Pedido', to: ROUTES.settingsOrderStatuses, icon: ListOrdered },
+  { key: 'users', label: 'Usuarios', to: ROUTES.settingsUsers, icon: Users },
+  { key: 'roles', label: 'Roles', to: ROUTES.settingsRoles, icon: Shield },
+  //{ key: 'permissions', label: 'Permisos', to: ROUTES.settingsPermissions, icon: KeyRound },
 ]
 
 export function SettingsPage() {

@@ -21,15 +21,19 @@ describe('filterNavigationForUser', () => {
     expect(visible.some((item) => item.key === 'inventory')).toBe(true)
   })
 
-  it('hides role-gated items (no dedicated permission yet) for non-matching roles', () => {
-    const visible = filterNavigationForUser(navigationConfig, Object.values(PERMISSIONS), [ROLES.MESERO])
+  it('hides administration modules when those permissions are missing', () => {
+    const visible = filterNavigationForUser(navigationConfig, [PERMISSIONS.MESAS_VER, PERMISSIONS.COMANDAS_CREAR], [ROLES.MESERO])
 
     expect(visible.some((item) => item.key === 'users')).toBe(false)
     expect(visible.some((item) => item.key === 'settings')).toBe(false)
   })
 
-  it('shows role-gated items to ADMIN', () => {
-    const visible = filterNavigationForUser(navigationConfig, Object.values(PERMISSIONS), [ROLES.ADMIN])
+  it('shows administration modules when the dedicated permissions are granted', () => {
+    const visible = filterNavigationForUser(
+      navigationConfig,
+      [PERMISSIONS.USUARIOS_ADMINISTRAR, PERMISSIONS.CONFIGURACION_ADMINISTRAR],
+      [ROLES.ADMIN],
+    )
 
     expect(visible.some((item) => item.key === 'users')).toBe(true)
     expect(visible.some((item) => item.key === 'settings')).toBe(true)

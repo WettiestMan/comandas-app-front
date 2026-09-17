@@ -130,6 +130,9 @@ El seeder es **idempotente**: no duplica registros que ya existan por nombre.
 | Pagos & Impuestos | `/settings/payment-methods`, `/settings/taxes` |
 | Motivos Cancel. / Merma | `/settings/reasons` |
 | Estados de Pedido | `/settings/order-statuses` |
+| Usuarios | `/settings/users` |
+| Roles | `/settings/roles` |
+| Permisos | `/settings/permissions` |
 
 Checklist y flags generales existen en el servicio pero **no tienen pestaña propia** hoy (el mock deriva el checklist). El horario sigue en el service **sin pestaña**. Mesas y zonas se configuran en `/settings/tables`. POST/PUT de mesas envía `zone_id` (obligatorio).
 
@@ -906,7 +909,121 @@ La UI sube/baja y manda **todos** los ids en el nuevo orden.
 
 ---
 
-# 8. Checklist y flags (sin pestaña; el service sí los llama / puede llamarlos)
+# 8. Usuarios, roles y permisos
+
+Permiso: `usuarios.administrar`. El `code` del rol es `UPPER(slug)` (`admin` → `ADMIN`).
+El slug de un rol nuevo lo genera el backend. Los 8 roles del seeder son de sistema y **no se eliminan**.
+El catálogo de permisos es de solo lectura.
+
+## 8.1 GET `/api/settings/users`
+
+Query: `search`, `page`, `pageSize=10`.
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "1",
+        "name": "Administrador Sistema",
+        "email": "admin@restaurante.com",
+        "is_active": true,
+        "roles": [{ "id": "1", "code": "ADMIN", "name": "Administrador" }],
+        "role_ids": ["1"]
+      }
+    ],
+    "total": 8,
+    "page": 1,
+    "page_size": 10,
+    "total_pages": 1
+  }
+}
+```
+
+## 8.2 POST `/api/settings/users`
+
+```json
+{
+  "name": "Lucia Mesa",
+  "email": "lucia@restaurante.com",
+  "password": "password1",
+  "is_active": true,
+  "role_ids": ["3"]
+}
+```
+
+**422:** nombre, email único, password mín. 8, al menos un rol. **409:** no puedes desactivar/eliminar tu usuario ni dejar el sistema sin un administrador activo.
+
+## 8.3 PUT `/api/settings/users/{id}`
+
+Igual que POST; `password` opcional (vacío = no cambiar).
+
+## 8.4 DELETE `/api/settings/users/{id}`
+
+**Response 200:** `{ "success": true, "data": null }`
+
+## 8.5 GET `/api/settings/roles`
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "1",
+      "code": "ADMIN",
+      "name": "Administrador",
+      "slug": "admin",
+      "description": "Acceso total al sistema",
+      "is_system": true,
+      "user_count": 1,
+      "permission_ids": ["1", "2"]
+    }
+  ]
+}
+```
+
+## 8.6 POST `/api/settings/roles`
+
+```json
+{
+  "name": "Mesero Terraza",
+  "description": "Atención en terraza",
+  "permission_ids": ["1", "3"]
+}
+```
+
+Slug autogenerado. **422:** nombre único, al menos un permiso.
+
+## 8.7 PUT `/api/settings/roles/{id}`
+
+No cambia el slug. **409** si al quitar `usuarios.administrar` no queda otro administrador.
+
+## 8.8 DELETE `/api/settings/roles/{id}`
+
+**409** si es rol de sistema o tiene usuarios.
+
+## 8.9 GET `/api/settings/permissions`
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "1",
+      "name": "Ver Mesas",
+      "slug": "mesas.ver",
+      "group": "Mesas",
+      "description": "",
+      "role_ids": ["1", "3"]
+    }
+  ]
+}
+```
+
+---
+
+# 9. Checklist y flags (sin pestaña; el service sí los llama / puede llamarlos)
 
 ## 8.1 GET `/api/settings/checklist`
 
@@ -1101,7 +1218,8 @@ GET lista, POST/PUT sin `id`, DELETE por id.
 | `allow_negative_stock` | `allowNegativeStock` |
 | `default_prep_time_minutes` | `defaultPrepTimeMinutes` |
 | `zone_id` | `zoneId` |
-| `pos_x` / `pos_y` | `posX` / `posY` |
+| `role_ids` / `permission_ids` | `roleIds` / `permissionIds` |
+| `is_system` / `user_count` | `isSystem` / `userCount` |
 | `is_open` / `open_time` / `close_time` | `isOpen` / `openTime` / `closeTime` |
 
 Query params que el frontend envía hoy en **camelCase** (`pageSize`, `sortBy`, `sortDir`, `kitchenAreaId`, `warehouseId`): Laravel puede aceptar ambos o solo snake_case (`page_size`, `sort_by`, …) si se documenta; al conectar se ajusta el servicio.

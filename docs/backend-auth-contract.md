@@ -46,13 +46,8 @@ mostrando errores controlados para escrituras (login/logout/etc.).
     estable usado por el frontend (ver `src/constants/roles.ts`):
     `ADMIN`, `SUPERVISOR`, `MESERO`, `CAJERO`, `COCINA_CALIENTE`,
     `COCINA_FRIA`, `BARRA`, `ALMACEN`.
-  - `permissions`: array plano de strings con notación `recurso.accion` (ver
-    `src/constants/permissions.ts` para la lista completa confirmada:
-    `mesas.ver`, `mesas.sesion`, `cuentas.gestionar`, `comandas.crear`,
-    `comandas.modificar`, `comandas.cancelar`, `kds.ver`, `kds.gestionar`,
-    `inventario.ver`, `inventario.ajustar`, `inventario.recetas`,
-    `inventario.mermas`, `inventario.compras`, `ventas.cobrar`,
-    `reportes.ver`).
+  - `permissions`: array plano de strings con notación `recurso.accion` (catálogo
+    en `src/constants/permissions.ts` y `RoleAndPermissionSeeder`).
   - El frontend gatea rutas/menú por **permisos** cuando existen. Para los
     módulos donde el backend aún no expone un permiso dedicado (Productos,
     Ventas/historial, Usuarios, Configuración) se usa temporalmente un gate
@@ -89,8 +84,8 @@ Mapeo de permiso → módulo/ruta protegida en el frontend:
 | `/reports`              | `reportes.ver`                              |
 | `/products`             | ninguno definido — gateado por rol `ADMIN`  |
 | `/sales` (historial)    | ninguno definido — gateado por rol `ADMIN`  |
-| `/users`                | ninguno definido — gateado por rol `ADMIN`  |
-| `/settings`             | ninguno definido — gateado por rol `ADMIN`  |
+| `/users`                | `usuarios.administrar` (redirige a `/settings/users`) |
+| `/settings`             | `configuracion.administrar` o `usuarios.administrar` |
 
 ---
 
@@ -422,8 +417,8 @@ Notas:
   - Productos (`/products`) — posible `productos.ver` / `productos.gestionar`.
   - Ventas / historial (`/sales`) — posible `ventas.ver` (distinto de
     `ventas.cobrar`, que sí existe y ya está implementado).
-  - Usuarios (`/users`) — posible `usuarios.gestionar`.
-  - Configuración (`/settings`) — posible `configuracion.gestionar`.
+  - Usuarios y roles usan `usuarios.administrar`.
+  - Configuración usa `configuracion.administrar`.
   - El Dashboard (`/dashboard`) no requiere permiso: ADMIN y SUPERVISOR
     aterrizan ahí por `default_route` sin tener un permiso `dashboard.*` en
     la tabla, así que el frontend lo trata como accesible para cualquier

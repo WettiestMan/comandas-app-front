@@ -38,6 +38,9 @@ const loadSettingsSuppliesPage = () => import('@/modules/settings/pages/Settings
 const loadSettingsPaymentsPage = () => import('@/modules/settings/pages/SettingsPaymentsPage')
 const loadSettingsReasonsPage = () => import('@/modules/settings/pages/SettingsReasonsPage')
 const loadSettingsOrderStatusesPage = () => import('@/modules/settings/pages/SettingsOrderStatusesPage')
+const loadSettingsUsersPage = () => import('@/modules/settings/pages/SettingsUsersPage')
+const loadSettingsRolesPage = () => import('@/modules/settings/pages/SettingsRolesPage')
+const loadSettingsPermissionsPage = () => import('@/modules/settings/pages/SettingsPermissionsPage')
 const loadForbiddenPage = () => import('@/modules/shared/pages/ForbiddenPage')
 const loadNotFoundPage = () => import('@/modules/shared/pages/NotFoundPage')
 
@@ -234,8 +237,7 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            // Pending: backend hasn't defined a `usuarios.*` permission yet.
-            element: <RoleGuard role={ROLES.ADMIN} />,
+            element: <PermissionGuard permission={PERMISSIONS.USUARIOS_ADMINISTRAR} />,
             children: [
               {
                 path: ROUTES.users,
@@ -247,8 +249,11 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            // Pending: backend hasn't defined a `configuracion.*` permission yet.
-            element: <RoleGuard role={ROLES.ADMIN} />,
+            element: (
+              <PermissionGuard
+                anyOf={[PERMISSIONS.CONFIGURACION_ADMINISTRAR, PERMISSIONS.USUARIOS_ADMINISTRAR]}
+              />
+            ),
             children: [
               {
                 path: ROUTES.settings,
@@ -318,6 +323,27 @@ export const router = createBrowserRouter([
                     lazy: async () => {
                       const module = await loadSettingsOrderStatusesPage()
                       return { Component: module.SettingsOrderStatusesPage }
+                    },
+                  },
+                  {
+                    path: 'users',
+                    lazy: async () => {
+                      const module = await loadSettingsUsersPage()
+                      return { Component: module.SettingsUsersPage }
+                    },
+                  },
+                  {
+                    path: 'roles',
+                    lazy: async () => {
+                      const module = await loadSettingsRolesPage()
+                      return { Component: module.SettingsRolesPage }
+                    },
+                  },
+                  {
+                    path: 'permissions',
+                    lazy: async () => {
+                      const module = await loadSettingsPermissionsPage()
+                      return { Component: module.SettingsPermissionsPage }
                     },
                   },
                 ],

@@ -173,21 +173,17 @@ export const navigationConfig: NavigationItem[] = [
     path: ROUTES.users,
     icon: Users,
     accent: 'peach',
-    // Pending: backend hasn't defined a `usuarios.*` permission yet.
-    requiredPermissions: [],
-    requiredRoles: [ROLES.ADMIN],
+    requiredPermissions: [PERMISSIONS.USUARIOS_ADMINISTRAR],
     order: 110,
   },
   {
     key: 'settings',
     label: 'Configuración',
-    description: 'Maestros del restaurante, sedes, cocina, catálogo, pagos e impuestos.',
+    description: 'Maestros del restaurante, sedes, cocina, catálogo, pagos, usuarios y roles.',
     path: ROUTES.settings,
     icon: Settings,
     accent: 'slate',
-    // Pending: backend hasn't defined a `configuracion.*` permission yet.
-    requiredPermissions: [],
-    requiredRoles: [ROLES.ADMIN],
+    requiredPermissions: [PERMISSIONS.CONFIGURACION_ADMINISTRAR],
     order: 120,
   },
 ]

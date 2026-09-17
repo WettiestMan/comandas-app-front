@@ -193,3 +193,21 @@ export const scheduleSchema = z.object({
 })
 
 export type ScheduleFormValues = z.infer<typeof scheduleSchema>
+
+export const staffUserSchema = z.object({
+  name: z.string().min(1, 'El nombre es obligatorio'),
+  email: z.email('Ingresa un correo válido'),
+  password: z.string(),
+  isActive: z.boolean(),
+  roleIds: z.array(z.string()).min(1, 'Selecciona al menos un rol'),
+})
+
+export type StaffUserFormValues = z.infer<typeof staffUserSchema>
+
+export const staffRoleSchema = z.object({
+  name: z.string().min(1, 'El nombre del rol es obligatorio'),
+  description: z.string(),
+  permissionIds: z.array(z.string()).min(1, 'Asigna al menos un permiso'),
+})
+
+export type StaffRoleFormValues = z.infer<typeof staffRoleSchema>

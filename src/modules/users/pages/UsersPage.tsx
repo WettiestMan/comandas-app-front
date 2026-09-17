@@ -1,10 +1,6 @@
-import { PageHeader } from '@/design-system'
+import { Navigate } from 'react-router-dom'
+import { ROUTES } from '@/constants/routes'
 
 export function UsersPage() {
-  return (
-    <section className="page-shell">
-      <PageHeader title="Usuarios" description="Administración de usuarios y roles." />
-      <p className="page-shell__note">Módulo de usuarios — placeholder de arquitectura.</p>
-    </section>
-  )
+  return <Navigate to={ROUTES.settingsUsers} replace />
 }
