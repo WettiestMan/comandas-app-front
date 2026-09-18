@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Button, Checkbox, Modal, Textarea } from '@/design-system'
 import { AllergenWarning } from '@/modules/tables/components/AllergenWarning/AllergenWarning'
+import { isIngredientRestrictionGroup } from '@/modules/tables/constants/catalog'
 import type { AddOrderItemPayload, Allergen, Product, ProductModifierGroup } from '@/modules/tables/types'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { money } from '@/modules/tables/utils/formatters'
@@ -17,7 +18,7 @@ interface ProductConfigurationProps {
 function requiredDefaults(product: Product, groups: ProductModifierGroup[]): Record<string, string[]> {
   const defaults: Record<string, string[]> = {}
   for (const group of groups) {
-    if (product.modifierGroupIds.includes(group.id) && group.required && group.options[0]) {
+    if ((product.modifierGroupIds ?? []).includes(group.id) && group.required && group.options[0]) {
       defaults[group.id] = [group.options[0].id]
     }
   }
@@ -56,7 +57,7 @@ function ProductConfigurationFields({
   onAdd,
 }: { product: Product } & Omit<ProductConfigurationProps, 'product'>) {
   const productGroups = useMemo(
-    () => groups.filter((group) => product.modifierGroupIds.includes(group.id)),
+    () => groups.filter((group) => (product.modifierGroupIds ?? []).includes(group.id)),
     [groups, product],
   )
   const [quantity, setQuantity] = useState(1)
@@ -73,7 +74,7 @@ function ProductConfigurationFields({
     )
   }, 0)
   const lineTotal = money((product.price + unitExtras) * quantity)
-  const restrictionGroup = productGroups.find((group) => group.id === 'mod-restrictions')
+  const restrictionGroup = productGroups.find(isIngredientRestrictionGroup)
 
   return (
     <>
@@ -92,7 +93,7 @@ function ProductConfigurationFields({
         {productGroups.map((group) => (
           <section key={group.id}>
             <h3 className="tables-panel__title">
-              {group.name}
+              {group.dishModifierName || group.name}
               {group.required ? ' *' : ''}
             </h3>
             <div className="tables-chips">
@@ -147,7 +148,7 @@ function ProductConfigurationFields({
             })}
           </div>
           <AllergenWarning product={product} allergens={allergens} declaredIds={allergenIds} />
-          {allergenIds.some((id) => product.allergenIds.includes(id)) ? (
+          {allergenIds.some((id) => (product.allergenIds ?? []).includes(id)) ? (
             <div style={{ marginTop: '0.75rem' }}>
               <Checkbox
                 label="Confirmo que el cliente fue informado de la alerta de alérgeno"
@@ -179,7 +180,7 @@ function ProductConfigurationFields({
           loading={loading}
           onClick={() => {
             const modifiers = productGroups
-              .filter((group) => group.id !== 'mod-restrictions')
+              .filter((group) => !isIngredientRestrictionGroup(group))
               .flatMap((group) => {
                 const optionIds = selected[group.id] ?? []
                 return group.options

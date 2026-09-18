@@ -36,6 +36,7 @@ function openTableToDto(payload: OpenTablePayload): Record<string, unknown> {
     waiter_id: payload.waiterId,
     waiter_name: payload.waiterName,
     notes: payload.notes,
+    service_mode: payload.serviceMode,
   }
 }
 
@@ -78,6 +79,7 @@ function mapSession(dto: unknown): TableSession {
     waiterName: pickString(row, 'waiter_name'),
     dinerCount: pickNumber(row, 'diner_count'),
     notes: pickString(row, 'notes'),
+    serviceMode: pickString(row, 'service_mode', 'serviceMode') === 'AS_READY' ? 'AS_READY' : 'COORDINATED',
     openedAt: pickString(row, 'opened_at'),
     closedAt: pickNullableString(row, 'closed_at'),
     status: pickString(row, 'status') as TableSession['status'],
@@ -173,16 +175,20 @@ function mapOrderItem(dto: unknown): OrderItem {
 
 function mapOrder(dto: unknown): Order {
   const row = asRecord(dto)
+  const items = Array.isArray(row.items) ? row.items.map(mapOrderItem) : []
+  const rawStatus = pickString(row, 'status')
+  const sentLike = items.some((item) => item.status !== 'DRAFT' && item.status !== 'CANCELLED')
+  const status = rawStatus === 'DRAFT' && sentLike ? 'SENT' : (rawStatus as Order['status'])
   return {
     id: pickString(row, 'id'),
     number: pickNumber(row, 'number'),
     sessionId: pickString(row, 'session_id'),
     tableId: pickString(row, 'table_id'),
-    status: pickString(row, 'status') as Order['status'],
+    status,
     notes: pickString(row, 'notes'),
     createdAt: pickString(row, 'created_at'),
     sentAt: pickNullableString(row, 'sent_at'),
-    items: Array.isArray(row.items) ? row.items.map(mapOrderItem) : [],
+    items,
   }
 }
 
@@ -259,4 +265,9 @@ export const tablesService = {
     env.useMocks
       ? tablesMockRepository.closeTable(tableId)
       : sendJson('post', `${API_ENDPOINTS.tables}/${tableId}/close`),
+
+  updateServiceMode: (sessionId: string, serviceMode: OpenTablePayload['serviceMode']): Promise<void> =>
+    env.useMocks
+      ? tablesMockRepository.updateServiceMode(sessionId, serviceMode).then(() => undefined)
+      : sendJson('patch', `${API_ENDPOINTS.tables}/${sessionId}/service-mode`, { service_mode: serviceMode }),
 }

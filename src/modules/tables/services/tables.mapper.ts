@@ -1,10 +1,16 @@
 import type {
   Account,
   AccountItemAllocation,
+  Allergen,
   Diner,
+  KitchenAreaRef,
   Order,
   OrderItem,
   Payment,
+  Product,
+  ProductCatalog,
+  ProductCategory,
+  ProductModifierGroup,
   Table,
   TableServiceSnapshot,
   TableSession,
@@ -168,7 +174,7 @@ function mapModifier(dto: unknown): OrderItem['modifiers'][number] {
   }
 }
 
-function mapOrderItem(dto: unknown): OrderItem {
+export function mapOrderItem(dto: unknown): OrderItem {
   const row = asRecord(dto)
   const status = pickString(row, 'status')
   return {
@@ -202,19 +208,28 @@ function mapOrderItem(dto: unknown): OrderItem {
   }
 }
 
-function mapOrder(dto: unknown): Order {
+export function mapOrder(dto: unknown): Order {
   const row = asRecord(dto)
-  const status = pickString(row, 'status')
+  const items = asList(row.items).map(mapOrderItem)
+  const rawStatus = pickString(row, 'status')
+  const sentLike = items.some((item) => item.status !== 'DRAFT' && item.status !== 'CANCELLED')
+  const status: Order['status'] = ORDER_LIFECYCLE_STATUSES.includes(rawStatus as Order['status'])
+    ? rawStatus === 'DRAFT' && sentLike
+      ? 'SENT'
+      : (rawStatus as Order['status'])
+    : sentLike
+      ? 'SENT'
+      : 'DRAFT'
   return {
     id: pickString(row, 'id'),
     number: pickNumber(row, 0, 'number'),
     sessionId: pickString(row, 'session_id', 'sessionId'),
     tableId: pickString(row, 'table_id', 'tableId'),
-    status: ORDER_LIFECYCLE_STATUSES.includes(status as Order['status']) ? (status as Order['status']) : 'DRAFT',
+    status,
     notes: pickString(row, 'notes'),
     createdAt: pickString(row, 'created_at', 'createdAt'),
     sentAt: pickNullable(row, 'sent_at', 'sentAt'),
-    items: asList(row.items).map(mapOrderItem),
+    items,
   }
 }
 
@@ -250,6 +265,86 @@ export function mapServiceSnapshot(dto: unknown): TableServiceSnapshot {
     taxPercent: pickNumber(row, 18, 'tax_percent', 'taxPercent'),
     includeTaxInPrices: pickBool(row, true, 'include_tax_in_prices', 'includeTaxInPrices'),
     serviceChargePercent: pickNumber(row, 0, 'service_charge_percent', 'serviceChargePercent'),
+  }
+}
+
+function mapCatalogProduct(dto: unknown): Product {
+  const row = asRecord(dto)
+  return {
+    id: pickString(row, 'id'),
+    name: pickString(row, 'name'),
+    description: pickString(row, 'description'),
+    price: pickNumber(row, 0, 'price'),
+    categoryId: pickString(row, 'category_id', 'categoryId'),
+    categoryName: pickString(row, 'category_name', 'categoryName'),
+    kitchenAreaId: pickString(row, 'kitchen_area_id', 'kitchenAreaId'),
+    kitchenAreaName: pickString(row, 'kitchen_area_name', 'kitchenAreaName'),
+    kitchenAreaColor: pickString(row, 'kitchen_area_color', 'kitchenAreaColor') || 'slate',
+    imageUrl: pickNullable(row, 'image_url', 'imageUrl', 'image'),
+    available: pickBool(row, true, 'available', 'is_available', 'isAvailable'),
+    timeMinutes: pickNumber(row, 0, 'time_minutes', 'timeMinutes'),
+    allergenIds: stringList(row.allergen_ids ?? row.allergenIds),
+    modifierGroupIds: stringList(row.modifier_group_ids ?? row.modifierGroupIds),
+  }
+}
+
+function mapCatalogCategory(dto: unknown): ProductCategory {
+  const row = asRecord(dto)
+  return {
+    id: pickString(row, 'id'),
+    name: pickString(row, 'name'),
+    shortName: pickString(row, 'short_name', 'shortName') || pickString(row, 'name'),
+  }
+}
+
+function mapCatalogModifierGroup(dto: unknown): ProductModifierGroup {
+  const row = asRecord(dto)
+  const selection = pickString(row, 'selection')
+  return {
+    id: pickString(row, 'id'),
+    name: pickString(row, 'name'),
+    dishModifierName: pickString(row, 'dish_modifier_name', 'dishModifierName') || pickString(row, 'name'),
+    selection: selection === 'multiple' ? 'multiple' : 'single',
+    required: pickBool(row, false, 'required', 'is_required', 'isRequired'),
+    options: asList(row.options ?? row.modifiers).map((option) => {
+      const optionRow = asRecord(option)
+      return {
+        id: pickString(optionRow, 'id'),
+        name: pickString(optionRow, 'name'),
+        priceDelta: pickNumber(optionRow, 0, 'price_delta', 'priceDelta', 'price_adjustment'),
+      }
+    }),
+  }
+}
+
+function mapCatalogAllergen(dto: unknown): Allergen {
+  const row = asRecord(dto)
+  return {
+    id: pickString(row, 'id'),
+    code: pickString(row, 'code'),
+    name: pickString(row, 'name'),
+    containsLabel: pickString(row, 'contains_label', 'containsLabel') || pickString(row, 'name'),
+  }
+}
+
+function mapKitchenAreaRef(dto: unknown): KitchenAreaRef {
+  const row = asRecord(dto)
+  return {
+    id: pickString(row, 'id'),
+    name: pickString(row, 'name'),
+    color: pickString(row, 'color') || 'slate',
+    targetTimeMinutes: pickNumber(row, 15, 'target_time_minutes', 'targetTimeMinutes'),
+  }
+}
+
+export function mapCatalog(dto: unknown): ProductCatalog {
+  const row = asRecord(dto)
+  return {
+    products: asList(row.products).map(mapCatalogProduct),
+    categories: asList(row.categories).map(mapCatalogCategory),
+    modifierGroups: asList(row.modifier_groups ?? row.modifierGroups).map(mapCatalogModifierGroup),
+    allergens: asList(row.allergens).map(mapCatalogAllergen),
+    kitchenAreas: asList(row.kitchen_areas ?? row.kitchenAreas).map(mapKitchenAreaRef),
   }
 }
 

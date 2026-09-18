@@ -8,7 +8,7 @@ interface AllergenWarningProps {
 
 export function AllergenWarning({ product, allergens, declaredIds }: AllergenWarningProps) {
   const conflicts = declaredIds
-    .filter((id) => product.allergenIds.includes(id))
+    .filter((id) => (product.allergenIds ?? []).includes(id))
     .map((id) => allergens.find((allergen) => allergen.id === id))
     .filter((item): item is Allergen => Boolean(item))
 

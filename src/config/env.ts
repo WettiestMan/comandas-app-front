@@ -16,9 +16,13 @@ export const env = {
   // Laravel doesn't exist yet, so read-only screens (e.g. dashboard) fall back to
   // mock data by default. Set VITE_USE_MOCKS=false once the real endpoint is ready.
   useMocks: useMocks !== 'false',
-  // KDS Laravel routes are not in the API yet. Keep kitchen mocks on unless
-  // VITE_KITCHEN_USE_MOCKS=false (even when the rest of the app talks to Laravel).
-  kitchenUseMocks: useMocks !== 'false' || import.meta.env.VITE_KITCHEN_USE_MOCKS !== 'false',
+  // Follow VITE_USE_MOCKS unless VITE_KITCHEN_USE_MOCKS is set explicitly.
+  kitchenUseMocks:
+    import.meta.env.VITE_KITCHEN_USE_MOCKS === 'true'
+      ? true
+      : import.meta.env.VITE_KITCHEN_USE_MOCKS === 'false'
+        ? false
+        : useMocks !== 'false',
   isDev: import.meta.env.DEV,
   isProd: import.meta.env.PROD,
 } as const

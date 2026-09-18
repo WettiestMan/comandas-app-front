@@ -54,7 +54,7 @@ export function SettingsRestaurantPage() {
     onError: (error) => applyFormErrors(error, restaurantForm.setError, 'No se pudo guardar el restaurante.'),
   })
 
-  const branch = branchesQuery.data?.[0]
+  const branch = branchesQuery.data?.find((item) => item.isPrimary) ?? branchesQuery.data?.[0]
 
   if (restaurantQuery.isLoading || !restaurantQuery.data) {
     return <Spinner size="md" label="Cargando restaurante" />
@@ -122,7 +122,12 @@ export function SettingsRestaurantPage() {
               </div>
             </article>
           ) : (
-            <p className="settings-muted">No hay una sede configurada.</p>
+            <div className="settings-stack">
+              <p className="settings-muted">No hay una sede configurada.</p>
+              <Button type="button" onClick={() => setBranchEditor({ id: '', name: '', address: '', isPrimary: true, zoneCount: 0, warehouseCount: 0 })}>
+                Registrar sede
+              </Button>
+            </div>
           )}
         </SettingsSection>
       </div>
@@ -164,10 +169,11 @@ function BranchModal({
 
   const mutation = useMutation({
     mutationFn: (values: BranchFormValues) => {
-      if (!branch) {
-        throw new Error('No hay sede para editar.')
+      const payload = { ...values, isPrimary: true }
+      if (!branch?.id) {
+        return settingsService.createBranch(payload)
       }
-      return settingsService.updateBranch(branch.id, { ...values, isPrimary: true })
+      return settingsService.updateBranch(branch.id, payload)
     },
     onSuccess: onSaved,
     onError: (error) => applyFormErrors(error, form.setError, 'No se pudo guardar la sede.'),
@@ -177,7 +183,7 @@ function BranchModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Editar sede"
+      title={branch?.id ? 'Editar sede' : 'Registrar sede'}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>

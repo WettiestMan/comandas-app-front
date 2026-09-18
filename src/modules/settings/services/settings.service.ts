@@ -479,6 +479,65 @@ function mapWarehouse(dto: unknown): Warehouse {
   }
 }
 
+export function mapRestaurant(dto: unknown): RestaurantSettings {
+  const row = asRecord(dto)
+  return {
+    id: pickString(row, 'id'),
+    commercialName: pickString(row, 'commercial_name', 'commercialName'),
+    legalName: pickString(row, 'legal_name', 'legalName'),
+    taxId: pickString(row, 'tax_id', 'taxId'),
+    phone: pickString(row, 'phone'),
+    email: pickString(row, 'email'),
+    address: pickString(row, 'address'),
+    currency: pickString(row, 'currency') || 'PEN',
+    currencySymbol: pickString(row, 'currency_symbol', 'currencySymbol') || 'S/',
+    timezone: pickString(row, 'timezone') || 'America/Lima',
+    serviceChargePercent: pickNumber(row, 0, 'service_charge_percent', 'serviceChargePercent'),
+    applyServiceChargeToAllAccounts: pickBool(
+      row,
+      false,
+      'apply_service_charge_to_all_accounts',
+      'applyServiceChargeToAllAccounts',
+    ),
+  }
+}
+
+function restaurantToDto(payload: RestaurantSettingsPayload) {
+  return {
+    commercial_name: payload.commercialName,
+    legal_name: payload.legalName,
+    tax_id: payload.taxId,
+    phone: payload.phone,
+    email: payload.email,
+    address: payload.address,
+    currency: payload.currency,
+    currency_symbol: payload.currencySymbol,
+    timezone: payload.timezone,
+    service_charge_percent: payload.serviceChargePercent,
+    apply_service_charge_to_all_accounts: payload.applyServiceChargeToAllAccounts,
+  }
+}
+
+export function mapBranch(dto: unknown): Branch {
+  const row = asRecord(dto)
+  return {
+    id: pickString(row, 'id'),
+    name: pickString(row, 'name'),
+    address: pickString(row, 'address'),
+    isPrimary: pickBool(row, false, 'is_primary', 'isPrimary'),
+    zoneCount: pickNumber(row, 0, 'zone_count', 'zoneCount'),
+    warehouseCount: pickNumber(row, 0, 'warehouse_count', 'warehouseCount'),
+  }
+}
+
+function branchToDto(payload: BranchPayload) {
+  return {
+    name: payload.name.trim(),
+    address: payload.address.trim(),
+    is_primary: payload.isPrimary,
+  }
+}
+
 async function buildChecklist(): Promise<ChecklistItem[]> {
   const [restaurant, branches, zones, tables, areas, dishes, supplies, methods, statuses] = await Promise.all([
     settingsService.getRestaurant(),
@@ -560,26 +619,28 @@ async function buildChecklist(): Promise<ChecklistItem[]> {
 }
 
 export const settingsService = {
-  getRestaurant: (): Promise<RestaurantSettings> =>
-    env.useMocks ? settingsMockRepository.getRestaurant() : getJson(API_ENDPOINTS.settings.restaurant),
+  getRestaurant: async (): Promise<RestaurantSettings> =>
+    env.useMocks ? settingsMockRepository.getRestaurant() : mapRestaurant(await getJson(API_ENDPOINTS.settings.restaurant)),
 
-  updateRestaurant: (payload: RestaurantSettingsPayload): Promise<RestaurantSettings> =>
+  updateRestaurant: async (payload: RestaurantSettingsPayload): Promise<RestaurantSettings> =>
     env.useMocks
       ? settingsMockRepository.updateRestaurant(payload)
-      : sendJson('put', API_ENDPOINTS.settings.restaurant, payload),
+      : mapRestaurant(await sendJson('put', API_ENDPOINTS.settings.restaurant, restaurantToDto(payload))),
 
-  listBranches: (): Promise<Branch[]> =>
-    env.useMocks ? settingsMockRepository.listBranches() : getJson(API_ENDPOINTS.settings.branches),
+  listBranches: async (): Promise<Branch[]> =>
+    env.useMocks
+      ? settingsMockRepository.listBranches()
+      : asRecordList(await getJson(API_ENDPOINTS.settings.branches)).map(mapBranch),
 
-  createBranch: (payload: BranchPayload): Promise<Branch> =>
+  createBranch: async (payload: BranchPayload): Promise<Branch> =>
     env.useMocks
       ? settingsMockRepository.createBranch(payload)
-      : sendJson('post', API_ENDPOINTS.settings.branches, payload),
+      : mapBranch(await sendJson('post', API_ENDPOINTS.settings.branches, branchToDto(payload))),
 
-  updateBranch: (id: string, payload: BranchPayload): Promise<Branch> =>
+  updateBranch: async (id: string, payload: BranchPayload): Promise<Branch> =>
     env.useMocks
       ? settingsMockRepository.updateBranch(id, payload)
-      : sendJson('put', withId(API_ENDPOINTS.settings.branches, id), payload),
+      : mapBranch(await sendJson('put', withId(API_ENDPOINTS.settings.branches, id), branchToDto(payload))),
 
   deleteBranch: (id: string): Promise<void> =>
     env.useMocks

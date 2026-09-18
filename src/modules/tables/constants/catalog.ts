@@ -82,6 +82,10 @@ export const DISH_MODIFIER_TO_GROUP: Record<DishModifier, string> = {
   'Nivel de Picante': 'mod-spice',
 }
 
+export function isIngredientRestrictionGroup(group: ProductModifierGroup): boolean {
+  return group.id === 'mod-restrictions' || group.dishModifierName === 'Restricciones de Ingredientes'
+}
+
 export const CATEGORY_SHORT_NAME: Record<string, string> = {
   'Platos Fuertes / Fondos': 'Fondos',
   'Entradas y Piques': 'Entradas',

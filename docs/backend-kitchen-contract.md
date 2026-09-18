@@ -2,10 +2,9 @@
 
 El frontend consume estas operaciones en `src/modules/kitchen/services/kitchen.service.ts`.
 
-Mientras `VITE_KITCHEN_USE_MOCKS` no sea `false` (valor por defecto), el KDS usa
-mocks en memoria (`kitchen.mocks.ts`) aunque el resto de la app hable con Laravel
-(`VITE_USE_MOCKS=false`). Cuando existan las rutas, definir
-`VITE_KITCHEN_USE_MOCKS=false`.
+Mientras `VITE_KITCHEN_USE_MOCKS=true`, el KDS usa mocks. Si no se define,
+sigue a `VITE_USE_MOCKS`. Con `VITE_USE_MOCKS=false` el tablero lee pedidos
+reales enviados a cocina (`GET /api/kitchen/board`).
 
 Permisos actuales del seeder: `kds.ver`, `kds.gestionar`.
 `kitchen.release_coordination` queda reservado; hoy la liberación usa `kds.gestionar`.

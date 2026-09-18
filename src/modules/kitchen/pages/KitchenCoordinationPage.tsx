@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { EmptyState, PageHeader, Spinner } from '@/design-system'
 import { Layers } from 'lucide-react'
 import { CoordinationCard } from '@/modules/kitchen/components/CoordinationCard/CoordinationCard'
-import { KitchenFilters } from '@/modules/kitchen/components/KitchenFilters/KitchenFilters'
+import { COURSE_LABELS } from '@/modules/kitchen/constants/kitchen.constants'
 import { ReleaseCoordinationModal } from '@/modules/kitchen/components/ReleaseCoordinationModal/ReleaseCoordinationModal'
 import { useKitchenCoordination, useKitchenMutations } from '@/modules/kitchen/hooks/useKitchen'
 import { useKitchenRealtime } from '@/modules/kitchen/hooks/useKitchenRealtime'
@@ -22,7 +22,21 @@ export function KitchenCoordinationPage() {
   return (
     <section className="kitchen-page">
       <PageHeader title="Coordinación de servicio" description="Pase / expediter. Prioriza mesas con mayor espera por course." />
-      <KitchenFilters areas={[]} areaId="all" onAreaChange={() => undefined} course={course} onCourseChange={setCourse} />
+      <div className="kitchen-filters" role="tablist" aria-label="Course">
+        <button type="button" className={`kitchen-chip${course === 'all' ? ' kitchen-chip--active' : ''}`} onClick={() => setCourse('all')}>
+          Todos
+        </button>
+        {(Object.keys(COURSE_LABELS) as Array<keyof typeof COURSE_LABELS>).map((key) => (
+          <button
+            key={key}
+            type="button"
+            className={`kitchen-chip${course === key ? ' kitchen-chip--active' : ''}`}
+            onClick={() => setCourse(key)}
+          >
+            {COURSE_LABELS[key]}
+          </button>
+        ))}
+      </div>
       {query.isLoading ? <Spinner size="md" label="Cargando coordinación" /> : null}
       {groups.length === 0 && !query.isLoading ? (
         <EmptyState icon={Layers} title="Sin grupos en coordinación" description="Los fondos y entradas coordinados aparecerán aquí." />

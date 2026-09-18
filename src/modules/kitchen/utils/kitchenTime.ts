@@ -70,3 +70,19 @@ export function formatDurationMs(ms: number): string {
 export function isDelayedItem(item: KitchenItem, now: number): boolean {
   return semaphoreTone(item, now) === 'DELAYED'
 }
+
+const MAX_STATION_ELAPSED_MS = 24 * 60 * 60 * 1000
+
+export function stationElapsedMs(items: KitchenItem[], now: number, dispatched = false): number {
+  let oldest = Number.POSITIVE_INFINITY
+  for (const item of items) {
+    const iso = dispatched ? item.servedAt ?? item.readyToServeAt ?? item.sentAt : item.sentAt
+    const started = iso ? new Date(iso).getTime() : Number.NaN
+    if (!Number.isFinite(started) || started <= 0) continue
+    const delta = now - started
+    if (delta < 0 || delta > MAX_STATION_ELAPSED_MS) continue
+    if (started < oldest) oldest = started
+  }
+  if (!Number.isFinite(oldest)) return 0
+  return Math.max(0, now - oldest)
+}

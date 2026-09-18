@@ -3,6 +3,7 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { Can } from '@/design-system'
 import { CommandCard } from '@/modules/tables/components/CommandCard/CommandCard'
 import type { Account, Order, OrderItem } from '@/modules/tables/types'
+import { isDraftOrder, isSentOrder } from '@/modules/tables/utils/orderStatus'
 import { ClipboardList } from 'lucide-react'
 
 interface CommandListProps {
@@ -26,8 +27,8 @@ export function CommandList({
   onMoveItem,
   onServeItem,
 }: CommandListProps) {
-  const sent = orders.filter((order) => order.status !== 'DRAFT')
-  const draft = orders.find((order) => order.status === 'DRAFT')
+  const sent = orders.filter(isSentOrder)
+  const draft = orders.find((order) => isDraftOrder(order) && order.items.length > 0)
 
   return (
     <section className="tables-panel">

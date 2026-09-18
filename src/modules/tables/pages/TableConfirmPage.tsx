@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Badge, Button, Spinner } from '@/design-system'
+import { queryKeys } from '@/constants/queryKeys'
 import { tableCatalogPath, tableServicePath } from '@/constants/routes'
 import { TableServiceHeader } from '@/modules/tables/components/TableServiceHeader/TableServiceHeader'
 import { useTableServiceQuery } from '@/modules/tables/hooks/useTableQueries'
 import { ordersService } from '@/modules/tables/services/orders.service'
+import { isDraftOrder } from '@/modules/tables/utils/orderStatus'
 import { useTablesUiStore } from '@/modules/tables/store/tables.ui.store'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { getErrorMessage } from '@/utils/errorHandler'
@@ -20,8 +22,9 @@ export function TableConfirmPage() {
   const selectedAccountId = useTablesUiStore((state) => state.selectedAccountId)
   const [error, setError] = useState<string | null>(null)
 
+  const queryClient = useQueryClient()
   const snapshot = serviceQuery.data
-  const draft = snapshot?.orders.find((order) => order.status === 'DRAFT')
+  const draft = snapshot?.orders.find(isDraftOrder)
   const account = snapshot?.accounts.find((item) => item.id === selectedAccountId) ?? snapshot?.accounts[0]
   const items = useMemo(
     () => draft?.items.filter((item) => item.status === 'DRAFT') ?? [],
@@ -37,7 +40,14 @@ export function TableConfirmPage() {
 
   const sendMutation = useMutation({
     mutationFn: () => ordersService.send(draft?.id as string),
-    onSuccess: () => navigate(tableServicePath(tableId)),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.tables.service(tableId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.tables.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.kitchen.board }),
+      ])
+      navigate(tableServicePath(tableId))
+    },
   })
 
   if (serviceQuery.isLoading || !snapshot?.table) {

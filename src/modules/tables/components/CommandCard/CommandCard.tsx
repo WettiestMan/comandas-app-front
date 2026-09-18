@@ -1,5 +1,6 @@
 import { CommandItemRow } from '@/modules/tables/components/CommandItem/CommandItem'
 import type { Account, Order, OrderItem } from '@/modules/tables/types'
+import { isDraftOrder } from '@/modules/tables/utils/orderStatus'
 import { formatTime } from '@/utils/formatTime'
 
 interface CommandCardProps {
@@ -13,16 +14,17 @@ interface CommandCardProps {
 }
 
 export function CommandCard({ order, accounts, onEdit, onRemove, onCancel, onMove, onServe }: CommandCardProps) {
+  const isDraft = isDraftOrder(order)
   const visibleItems = order.items.filter((item) => item.status !== 'CANCELLED' || true)
   return (
     <section className="tables-command">
       <div className="tables-command__head">
         <div>
           <p className="tables-command__title">
-            {order.status === 'DRAFT' ? 'Pedido actual (borrador)' : `Comanda #${order.number}`}
+            {isDraft ? 'Pedido actual (borrador)' : `Comanda #${order.number}`}
           </p>
           <p className="tables-card__meta">
-            {order.status === 'DRAFT' ? 'Aún no se envía a cocina' : formatTime(order.sentAt ?? order.createdAt)}
+            {isDraft ? 'Aún no se envía a cocina' : formatTime(order.sentAt ?? order.createdAt)}
             {` · ${order.items.length} producto${order.items.length === 1 ? '' : 's'}`}
           </p>
         </div>

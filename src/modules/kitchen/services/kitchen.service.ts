@@ -89,7 +89,7 @@ export function mapKitchenItem(dto: unknown): KitchenItem {
       color: pickString(area, 'color') || pickString(row, 'kitchen_area_color', 'kitchenAreaColor') || 'slate',
     },
     serviceCourse: (pickString(row, 'service_course', 'serviceCourse') || 'OTHER') as KitchenItem['serviceCourse'],
-    serviceMode: (pickString(row, 'service_mode', 'serviceMode') || 'AS_READY') as ServiceMode,
+    serviceMode: (pickString(row, 'service_mode', 'serviceMode') || 'COORDINATED') as ServiceMode,
     status: (pickString(row, 'status') || 'PENDING') as KitchenItem['status'],
     preparationTimeMinutes: pickNumber(row, 15, 'preparation_time_minutes', 'preparationTimeMinutes'),
     warningPercent: pickNumber(row, 70, 'warning_percent', 'warningPercent'),

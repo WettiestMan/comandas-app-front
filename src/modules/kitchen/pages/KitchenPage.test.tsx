@@ -42,19 +42,19 @@ describe('KitchenPage', () => {
     } as never)
   })
 
-  it('renders the KDS board and starts a pending item', async () => {
+  it('renders station cards and starts a pending item', async () => {
     const user = userEvent.setup()
     renderKitchen()
 
-    expect(await screen.findByRole('heading', { name: 'Cocina / KDS' })).toBeInTheDocument()
     expect(await screen.findByText(/Ceviche Mixto/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Todas las Estaciones/ })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Cocina Fría' }))
     expect(await screen.findByText(/Ceviche Mixto/)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Iniciar preparación' }))
+    await user.click(screen.getByRole('button', { name: 'Iniciar' }))
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Marcar listo' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Marcar Listo' })).toBeInTheDocument()
     })
   }, 15_000)
 })

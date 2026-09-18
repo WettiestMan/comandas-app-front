@@ -26,7 +26,7 @@ export function ProductCatalogPanel({
     const matchesSearch =
       !query ||
       product.name.toLowerCase().includes(query) ||
-      product.kitchenAreaName.toLowerCase().includes(query)
+      (product.kitchenAreaName ?? '').toLowerCase().includes(query)
     return matchesCategory && matchesSearch
   })
 

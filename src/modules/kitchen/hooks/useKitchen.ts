@@ -17,6 +17,7 @@ export function useKitchenBoard(areaId: string | 'all') {
   return useQuery({
     queryKey: queryKeys.kitchen.area(areaId),
     queryFn: () => kitchenService.getKitchenBoard(areaId === 'all' ? undefined : areaId),
+    refetchInterval: 5_000,
   })
 }
 

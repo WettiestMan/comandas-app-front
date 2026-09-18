@@ -2,6 +2,7 @@ import { env } from '@/config/env'
 import { API_ENDPOINTS } from '@/services/api/endpoints'
 import { httpClient } from '@/services/api/httpClient'
 import { tablesMockRepository } from '@/modules/tables/services/tables.mocks'
+import { mapCatalog, mapOrder, mapOrderItem } from '@/modules/tables/services/tables.mapper'
 import type { ApiResponse } from '@/types/api.types'
 import type {
   AddOrderItemPayload,
@@ -26,40 +27,84 @@ async function sendDelete(url: string): Promise<void> {
   await httpClient.delete(url)
 }
 
-export const ordersService = {
-  getCatalog: (): Promise<ProductCatalog> =>
-    env.useMocks ? tablesMockRepository.getCatalog() : getJson(API_ENDPOINTS.catalog),
+function toAddItemDto(payload: AddOrderItemPayload): Record<string, unknown> {
+  return {
+    account_id: payload.accountId,
+    product_id: payload.productId,
+    quantity: payload.quantity,
+    modifiers: payload.modifiers.map((modifier) => ({
+      group_id: modifier.groupId,
+      group_name: modifier.groupName,
+      option_id: modifier.optionId,
+      option_name: modifier.optionName,
+      price_delta: modifier.priceDelta,
+    })),
+    removed_ingredients: payload.removedIngredients,
+    allergen_ids: payload.allergenIds,
+    allergen_acknowledged: payload.allergenAcknowledged ?? false,
+    notes: payload.notes ?? '',
+  }
+}
 
-  getOrCreateDraft: (sessionId: string): Promise<Order> =>
+function toUpdateItemDto(payload: UpdateOrderItemPayload): Record<string, unknown> {
+  const body: Record<string, unknown> = {}
+  if (payload.quantity !== undefined) body.quantity = payload.quantity
+  if (payload.modifiers) {
+    body.modifiers = payload.modifiers.map((modifier) => ({
+      group_id: modifier.groupId,
+      group_name: modifier.groupName,
+      option_id: modifier.optionId,
+      option_name: modifier.optionName,
+      price_delta: modifier.priceDelta,
+    }))
+  }
+  if (payload.removedIngredients) body.removed_ingredients = payload.removedIngredients
+  if (payload.allergenIds) body.allergen_ids = payload.allergenIds
+  if (payload.allergenAcknowledged !== undefined) body.allergen_acknowledged = payload.allergenAcknowledged
+  if (payload.notes !== undefined) body.notes = payload.notes
+  if (payload.accountId) body.account_id = payload.accountId
+  return body
+}
+
+export const ordersService = {
+  getCatalog: async (): Promise<ProductCatalog> =>
+    env.useMocks ? tablesMockRepository.getCatalog() : mapCatalog(await getJson(API_ENDPOINTS.catalog)),
+
+  getOrCreateDraft: async (sessionId: string): Promise<Order> =>
     env.useMocks
       ? tablesMockRepository.getOrCreateDraft(sessionId)
-      : sendJson('post', `${API_ENDPOINTS.orders}/drafts`, { sessionId }),
+      : mapOrder(await sendJson('post', `${API_ENDPOINTS.orders}/drafts`, { session_id: sessionId })),
 
-  addItem: (payload: AddOrderItemPayload): Promise<OrderItem> =>
+  addItem: async (payload: AddOrderItemPayload): Promise<OrderItem> =>
     env.useMocks
       ? tablesMockRepository.addItem(payload)
-      : sendJson('post', `${API_ENDPOINTS.orders}/${payload.orderId}/items`, payload),
+      : mapOrderItem(await sendJson('post', `${API_ENDPOINTS.orders}/${payload.orderId}/items`, toAddItemDto(payload))),
 
-  updateItem: (itemId: string, payload: UpdateOrderItemPayload): Promise<OrderItem> =>
+  updateItem: async (itemId: string, payload: UpdateOrderItemPayload): Promise<OrderItem> =>
     env.useMocks
       ? tablesMockRepository.updateItem(itemId, payload)
-      : sendJson('patch', `${API_ENDPOINTS.orderItems}/${itemId}`, payload),
+      : mapOrderItem(await sendJson('patch', `${API_ENDPOINTS.orderItems}/${itemId}`, toUpdateItemDto(payload))),
 
   removeItem: (itemId: string): Promise<void> =>
     env.useMocks ? tablesMockRepository.removeItem(itemId) : sendDelete(`${API_ENDPOINTS.orderItems}/${itemId}`),
 
-  send: (orderId: string): Promise<Order> =>
+  send: async (orderId: string): Promise<Order> =>
     env.useMocks
       ? tablesMockRepository.sendOrder(orderId)
-      : sendJson('post', `${API_ENDPOINTS.orders}/${orderId}/send`),
+      : mapOrder(await sendJson('post', `${API_ENDPOINTS.orders}/${orderId}/send`)),
 
-  cancelItem: (payload: CancelOrderItemPayload): Promise<OrderItem> =>
+  cancelItem: async (payload: CancelOrderItemPayload): Promise<OrderItem> =>
     env.useMocks
       ? tablesMockRepository.cancelItem(payload)
-      : sendJson('post', `${API_ENDPOINTS.orderItems}/${payload.itemId}/cancel`, payload),
+      : mapOrderItem(
+          await sendJson('post', `${API_ENDPOINTS.orderItems}/${payload.itemId}/cancel`, {
+            reason_id: payload.reasonId,
+            note: payload.note,
+          }),
+        ),
 
-  markItemServed: (itemId: string): Promise<OrderItem> =>
+  markItemServed: async (itemId: string): Promise<OrderItem> =>
     env.useMocks
       ? tablesMockRepository.markItemServed(itemId)
-      : sendJson('post', `${API_ENDPOINTS.orderItems}/${itemId}/serve`),
+      : mapOrderItem(await sendJson('post', `${API_ENDPOINTS.orderItems}/${itemId}/serve`)),
 }

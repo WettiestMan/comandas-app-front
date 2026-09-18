@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { resetSettingsMocks, settingsMockRepository } from '@/modules/settings/services/settings.mocks'
+import { mapBranch, mapRestaurant } from '@/modules/settings/services/settings.service'
 
 describe('settings mock repository', () => {
   beforeEach(() => {
@@ -172,5 +173,49 @@ describe('settings mock repository', () => {
     await expect(settingsMockRepository.deleteRole(mesero.id)).rejects.toMatchObject({
       fields: { id: expect.any(String) },
     })
+  })
+})
+
+describe('settings API mappers', () => {
+  it('maps a Laravel branch so the sede form can round-trip', () => {
+    const branch = mapBranch({
+      id: 1,
+      code: 'SED-0001',
+      name: 'Sede Principal Miraflores',
+      address: 'Av. Larco 789, Miraflores',
+      is_primary: true,
+      zone_count: 2,
+      warehouse_count: 3,
+    })
+
+    expect(branch).toEqual({
+      id: '1',
+      name: 'Sede Principal Miraflores',
+      address: 'Av. Larco 789, Miraflores',
+      isPrimary: true,
+      zoneCount: 2,
+      warehouseCount: 3,
+    })
+  })
+
+  it('maps restaurant snake_case fields used by the same settings screen', () => {
+    const restaurant = mapRestaurant({
+      id: '9',
+      commercial_name: 'Sabores del Perú',
+      legal_name: 'Sabores S.A.C.',
+      tax_id: '20601234567',
+      phone: '999',
+      email: 'contacto@saboresdelperu.pe',
+      address: 'Av. Larco 789',
+      currency: 'PEN',
+      currency_symbol: 'S/',
+      timezone: 'America/Lima',
+      service_charge_percent: 10,
+      apply_service_charge_to_all_accounts: true,
+    })
+
+    expect(restaurant.commercialName).toBe('Sabores del Perú')
+    expect(restaurant.serviceChargePercent).toBe(10)
+    expect(restaurant.applyServiceChargeToAllAccounts).toBe(true)
   })
 })

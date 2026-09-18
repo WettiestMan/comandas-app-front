@@ -1,71 +1,66 @@
-import type { KitchenAreaRef, KitchenBoardColumn, ServiceCourse } from '@/modules/kitchen/types/kitchen.types'
-import { COURSE_LABELS } from '@/modules/kitchen/constants/kitchen.constants'
+import { CookingPot, Truck } from 'lucide-react'
+import type { KitchenAreaRef } from '@/modules/kitchen/types/kitchen.types'
 
 interface KitchenFiltersProps {
   areas: KitchenAreaRef[]
   areaId: string | 'all'
   onAreaChange: (areaId: string | 'all') => void
-  tab?: KitchenBoardColumn
-  onTabChange?: (tab: KitchenBoardColumn) => void
-  course?: ServiceCourse | 'all'
-  onCourseChange?: (course: ServiceCourse | 'all') => void
+  view: 'active' | 'dispatched'
+  onViewChange: (view: 'active' | 'dispatched') => void
+  activeCount: number
+  dispatchedCount: number
 }
 
 export function KitchenFilters({
   areas,
   areaId,
   onAreaChange,
-  tab,
-  onTabChange,
-  course,
-  onCourseChange,
+  view,
+  onViewChange,
+  activeCount,
+  dispatchedCount,
 }: KitchenFiltersProps) {
   return (
-    <>
-      {areas.length > 0 ? (
-      <div className="kitchen-filters" role="tablist" aria-label="Área de cocina">
-        <button type="button" className={`kitchen-chip${areaId === 'all' ? ' kitchen-chip--active' : ''}`} onClick={() => onAreaChange('all')}>
-          Todas
+    <div className="kitchen-toolbar">
+      <div className="kitchen-stations-filter" role="tablist" aria-label="Estación de cocina">
+        <button
+          type="button"
+          className={`kitchen-station-pill${areaId === 'all' ? ' kitchen-station-pill--active' : ''}`}
+          onClick={() => onAreaChange('all')}
+        >
+          <CookingPot size={15} aria-hidden />
+          Todas las Estaciones
         </button>
         {areas.map((area) => (
           <button
             key={area.id}
             type="button"
-            className={`kitchen-chip${areaId === area.id || areaId === area.slug ? ' kitchen-chip--active' : ''}`}
+            className={`kitchen-station-pill kitchen-station-pill--${area.color}${areaId === area.id || areaId === area.slug ? ' kitchen-station-pill--active' : ''}`}
             onClick={() => onAreaChange(area.id)}
           >
+            <span className={`kitchen-dot kitchen-dot--${area.color}`} />
             {area.name}
           </button>
         ))}
       </div>
-      ) : null}
-      {onTabChange && tab ? (
-        <div className="kitchen-tabs kitchen-filters" role="tablist" aria-label="Estado">
-          {(
-            [
-              ['PENDING', 'Pendientes'],
-              ['IN_PREPARATION', 'Preparando'],
-              ['READY', 'Listos'],
-            ] as const
-          ).map(([key, label]) => (
-            <button key={key} type="button" className={`kitchen-chip${tab === key ? ' kitchen-chip--active' : ''}`} onClick={() => onTabChange(key)}>
-              {label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {onCourseChange && course ? (
-        <div className="kitchen-filters" role="tablist" aria-label="Course">
-          <button type="button" className={`kitchen-chip${course === 'all' ? ' kitchen-chip--active' : ''}`} onClick={() => onCourseChange('all')}>
-            Todos
-          </button>
-          {(Object.keys(COURSE_LABELS) as ServiceCourse[]).map((key) => (
-            <button key={key} type="button" className={`kitchen-chip${course === key ? ' kitchen-chip--active' : ''}`} onClick={() => onCourseChange(key)}>
-              {COURSE_LABELS[key]}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </>
+      <div className="kitchen-view-toggle" role="tablist" aria-label="Vista de cocina">
+        <button
+          type="button"
+          className={`kitchen-view-btn${view === 'active' ? ' kitchen-view-btn--active' : ''}`}
+          onClick={() => onViewChange('active')}
+        >
+          <CookingPot size={15} aria-hidden />
+          En Cocina ({activeCount})
+        </button>
+        <button
+          type="button"
+          className={`kitchen-view-btn${view === 'dispatched' ? ' kitchen-view-btn--active' : ''}`}
+          onClick={() => onViewChange('dispatched')}
+        >
+          <Truck size={15} aria-hidden />
+          Despachados ({dispatchedCount})
+        </button>
+      </div>
+    </div>
   )
 }

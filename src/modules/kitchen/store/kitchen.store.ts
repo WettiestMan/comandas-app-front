@@ -4,12 +4,14 @@ import type { KitchenToast, ServiceCourse } from '@/modules/kitchen/types/kitche
 interface KitchenUiState {
   areaId: string | 'all'
   boardTab: 'PENDING' | 'IN_PREPARATION' | 'READY'
+  boardView: 'active' | 'dispatched'
   coordinationCourse: ServiceCourse | 'all'
   selectedItemId: string | null
   fullscreen: boolean
   toasts: KitchenToast[]
   setAreaId: (areaId: string | 'all') => void
   setBoardTab: (tab: KitchenUiState['boardTab']) => void
+  setBoardView: (view: KitchenUiState['boardView']) => void
   setCoordinationCourse: (course: ServiceCourse | 'all') => void
   setSelectedItemId: (id: string | null) => void
   toggleFullscreen: () => void
@@ -20,12 +22,14 @@ interface KitchenUiState {
 export const useKitchenUiStore = create<KitchenUiState>((set) => ({
   areaId: 'all',
   boardTab: 'PENDING',
+  boardView: 'active',
   coordinationCourse: 'all',
   selectedItemId: null,
   fullscreen: false,
   toasts: [],
   setAreaId: (areaId) => set({ areaId }),
   setBoardTab: (boardTab) => set({ boardTab }),
+  setBoardView: (boardView) => set({ boardView }),
   setCoordinationCourse: (coordinationCourse) => set({ coordinationCourse }),
   setSelectedItemId: (selectedItemId) => set({ selectedItemId }),
   toggleFullscreen: () => set((state) => ({ fullscreen: !state.fullscreen })),

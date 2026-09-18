@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatClock, semaphoreTone } from '@/modules/kitchen/utils/kitchenTime'
+import { formatClock, semaphoreTone, stationElapsedMs } from '@/modules/kitchen/utils/kitchenTime'
 import type { KitchenItem } from '@/modules/kitchen/types/kitchen.types'
 
 function item(partial: Partial<KitchenItem>): KitchenItem {
@@ -52,5 +52,13 @@ describe('kitchenTime', () => {
     expect(semaphoreTone(base, started + 6 * 60_000)).toBe('NORMAL')
     expect(semaphoreTone(base, started + 8 * 60_000)).toBe('WARNING')
     expect(semaphoreTone(base, started + 11 * 60_000)).toBe('DELAYED')
+  })
+
+  it('ignores epoch timestamps when computing station elapsed time', () => {
+    const now = Date.parse('2026-09-17T22:00:00-05:00')
+    const bogus = item({ sentAt: new Date(0).toISOString() })
+    const recent = item({ sentAt: new Date(now - 90_000).toISOString() })
+    expect(stationElapsedMs([bogus], now)).toBe(0)
+    expect(stationElapsedMs([recent], now)).toBe(90_000)
   })
 })

@@ -10,6 +10,7 @@ import { ProductConfiguration } from '@/modules/tables/components/ProductConfigu
 import { TableServiceHeader } from '@/modules/tables/components/TableServiceHeader/TableServiceHeader'
 import { useTableServiceQuery } from '@/modules/tables/hooks/useTableQueries'
 import { ordersService } from '@/modules/tables/services/orders.service'
+import { isDraftOrder } from '@/modules/tables/utils/orderStatus'
 import { useTablesUiStore } from '@/modules/tables/store/tables.ui.store'
 import type { Product } from '@/modules/tables/types'
 import { getErrorMessage } from '@/utils/errorHandler'
@@ -37,7 +38,7 @@ export function TableCatalogPage() {
     snapshot?.accounts.find((item) => item.id === selectedAccountId) ??
     snapshot?.accounts.find((item) => item.isGeneral) ??
     snapshot?.accounts[0]
-  const draft = snapshot?.orders.find((order) => order.status === 'DRAFT')
+  const draft = snapshot?.orders.find(isDraftOrder)
 
   const ensureDraft = useMutation({
     mutationFn: () => ordersService.getOrCreateDraft(session?.id as string),
@@ -77,7 +78,7 @@ export function TableCatalogPage() {
     }
     try {
       const orderId = await resolveDraftId()
-      if (product.modifierGroupIds.length > 0 || product.allergenIds.length > 0) {
+      if ((product.modifierGroupIds?.length ?? 0) > 0 || (product.allergenIds?.length ?? 0) > 0) {
         setConfiguring(product)
         return
       }
