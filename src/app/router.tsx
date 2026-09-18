@@ -21,6 +21,8 @@ const loadTableSplitPage = () => import('@/modules/tables/pages/TableSplitPage')
 const loadTablePaymentPage = () => import('@/modules/tables/pages/TablePaymentPage')
 const loadOrdersPage = () => import('@/modules/orders/pages/OrdersPage')
 const loadKitchenPage = () => import('@/modules/kitchen/pages/KitchenPage')
+const loadKitchenCoordinationPage = () => import('@/modules/kitchen/pages/KitchenCoordinationPage')
+const loadKitchenDispatchPage = () => import('@/modules/kitchen/pages/KitchenDispatchPage')
 const loadInventoryPage = () => import('@/modules/inventory/pages/InventoryPage')
 const loadProductsPage = () => import('@/modules/products/pages/ProductsPage')
 const loadRecipesPage = () => import('@/modules/recipes/pages/RecipesPage')
@@ -158,6 +160,20 @@ export const router = createBrowserRouter([
                 lazy: async () => {
                   const module = await loadKitchenPage()
                   return { Component: module.KitchenPage }
+                },
+              },
+              {
+                path: ROUTES.kitchenCoordination,
+                lazy: async () => {
+                  const module = await loadKitchenCoordinationPage()
+                  return { Component: module.KitchenCoordinationPage }
+                },
+              },
+              {
+                path: ROUTES.kitchenDispatch,
+                lazy: async () => {
+                  const module = await loadKitchenDispatchPage()
+                  return { Component: module.KitchenDispatchPage }
                 },
               },
             ],

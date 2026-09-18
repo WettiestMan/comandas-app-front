@@ -11,6 +11,7 @@ export const ORDER_ITEM_STATUSES = [
   'READY_TO_SERVE',
   'SERVED',
   'CANCELLED',
+  'REJECTED',
 ] as const
 
 export type OrderItemStatus = (typeof ORDER_ITEM_STATUSES)[number]

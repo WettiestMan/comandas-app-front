@@ -266,7 +266,11 @@ La pantalla “Editar sede” usa este endpoint.
       "id": "area-hot",
       "name": "Cocina Caliente",
       "slug": "cocina-caliente",
+      "description": "Parrilla, wok y fondos calientes.",
+      "icon": "flame",
       "color": "red",
+      "sort_order": 1,
+      "is_active": true,
       "target_time_minutes": 15,
       "warning_percent": 70,
       "delay_percent": 100
@@ -301,7 +305,11 @@ La pantalla “Editar sede” usa este endpoint.
 {
   "name": "Postres",
   "slug": "postres",
+  "description": "Repostería y postres de servicio.",
+  "icon": "cake",
   "color": "orange",
+  "sort_order": 4,
+  "is_active": true,
   "target_time_minutes": 12,
   "warning_percent": 70,
   "delay_percent": 100
@@ -383,6 +391,7 @@ La pantalla “Editar sede” usa este endpoint.
         "slug": "lomo-saltado",
         "category": "Platos Fuertes / Fondos",
         "kitchen_area_id": "area-hot",
+        "service_course": "MAIN",
         "sale_price": 38.00,
         "cost": 16.00,
         "time_minutes": 15,
@@ -1103,7 +1112,12 @@ Opcional. El mock lo **deriva** del resto de maestros. Si Laravel lo implementa:
     "auto_print_kitchen_tickets": true,
     "require_waiter_confirmation": false,
     "allow_negative_stock": false,
-    "default_prep_time_minutes": 15
+    "default_prep_time_minutes": 15,
+    "default_service_mode": "COORDINATED",
+    "allow_change_service_mode_on_open": true,
+    "semaphore_warning_percent": 70,
+    "semaphore_delay_percent": 100,
+    "coordination_tolerance_minutes": 5
   }
 }
 ```
@@ -1112,7 +1126,9 @@ Opcional. El mock lo **deriva** del resto de maestros. Si Laravel lo implementa:
 
 **Request:** mismo objeto. **Response 200:** mismo objeto.
 
-Hoy **no hay pantalla** que lo edite; el schema ya existe en el frontend.
+Pantalla: Configuración → Áreas Cocina & Tiempos (semáforo y modo de servicio).
+
+`default_service_mode`: `AS_READY` | `COORDINATED`.
 
 ---
 

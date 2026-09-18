@@ -22,9 +22,10 @@ describe('tables operational mock', () => {
       tableId: free.id,
       dinerCount: 2,
       waiterId: 'waiter-1',
-      waiterName: 'Juan Pérez',
-      notes: 'Terraza',
-    })
+            waiterName: 'Juan Pérez',
+            notes: 'Terraza',
+            serviceMode: 'COORDINATED',
+          })
 
     expect(opened.table.status).toBe('OCCUPIED')
     expect(opened.accounts.some((account) => account.isGeneral)).toBe(true)

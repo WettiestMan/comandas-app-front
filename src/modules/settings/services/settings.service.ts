@@ -199,6 +199,7 @@ function mapDish(dto: unknown): DishDetail {
     slug: pickString(row, 'slug'),
     category: (DISH_CATEGORIES as readonly string[]).includes(category) ? (category as DishCategory) : DISH_CATEGORIES[0],
     kitchenAreaId: pickString(row, 'kitchen_area_id', 'kitchenAreaId'),
+    serviceCourse: (pickString(row, 'service_course', 'serviceCourse') || 'OTHER') as Dish['serviceCourse'],
     salePrice: pickNumber(row, 0, 'sale_price', 'salePrice'),
     cost: pickNumber(row, 0, 'cost'),
     timeMinutes: pickNumber(row, 0, 'time_minutes', 'timeMinutes'),
@@ -221,6 +222,7 @@ function dishToDto(payload: DishPayload) {
     slug: payload.slug,
     category: payload.category,
     kitchen_area_id: payload.kitchenAreaId,
+    service_course: payload.serviceCourse,
     sale_price: payload.salePrice,
     cost: payload.cost,
     time_minutes: payload.timeMinutes,
@@ -243,10 +245,61 @@ function mapKitchenArea(dto: unknown): KitchenArea {
     id: pickString(row, 'id'),
     name: pickString(row, 'name'),
     slug: pickString(row, 'slug'),
+    description: pickString(row, 'description'),
+    icon: pickString(row, 'icon') || 'utensils',
     color: KITCHEN_COLORS.includes(color as KitchenAreaColor) ? (color as KitchenAreaColor) : 'red',
+    sortOrder: pickNumber(row, 0, 'sort_order', 'sortOrder'),
+    isActive: row.is_active === false || row.isActive === false ? false : true,
     targetTimeMinutes: pickNumber(row, 15, 'target_time_minutes', 'targetTimeMinutes'),
     warningPercent: pickNumber(row, 70, 'warning_percent', 'warningPercent'),
     delayPercent: pickNumber(row, 100, 'delay_percent', 'delayPercent'),
+  }
+}
+
+function kitchenAreaToDto(payload: KitchenAreaPayload) {
+  return {
+    name: payload.name,
+    slug: payload.slug,
+    description: payload.description,
+    icon: payload.icon,
+    color: payload.color,
+    sort_order: payload.sortOrder,
+    is_active: payload.isActive,
+    target_time_minutes: payload.targetTimeMinutes,
+    warning_percent: payload.warningPercent,
+    delay_percent: payload.delayPercent,
+  }
+}
+
+function mapGeneral(dto: unknown): GeneralSettings {
+  const row = asRecord(dto)
+  const mode = pickString(row, 'default_service_mode', 'defaultServiceMode')
+  return {
+    systemOnline: row.system_online !== false && row.systemOnline !== false,
+    autoPrintKitchenTickets: row.auto_print_kitchen_tickets !== false && row.autoPrintKitchenTickets !== false,
+    requireWaiterConfirmation: Boolean(row.require_waiter_confirmation ?? row.requireWaiterConfirmation),
+    allowNegativeStock: Boolean(row.allow_negative_stock ?? row.allowNegativeStock),
+    defaultPrepTimeMinutes: pickNumber(row, 15, 'default_prep_time_minutes', 'defaultPrepTimeMinutes'),
+    defaultServiceMode: mode === 'AS_READY' ? 'AS_READY' : 'COORDINATED',
+    allowChangeServiceModeOnOpen: row.allow_change_service_mode_on_open !== false && row.allowChangeServiceModeOnOpen !== false,
+    semaphoreWarningPercent: pickNumber(row, 70, 'semaphore_warning_percent', 'semaphoreWarningPercent'),
+    semaphoreDelayPercent: pickNumber(row, 100, 'semaphore_delay_percent', 'semaphoreDelayPercent'),
+    coordinationToleranceMinutes: pickNumber(row, 5, 'coordination_tolerance_minutes', 'coordinationToleranceMinutes'),
+  }
+}
+
+function generalToDto(payload: GeneralSettings) {
+  return {
+    system_online: payload.systemOnline,
+    auto_print_kitchen_tickets: payload.autoPrintKitchenTickets,
+    require_waiter_confirmation: payload.requireWaiterConfirmation,
+    allow_negative_stock: payload.allowNegativeStock,
+    default_prep_time_minutes: payload.defaultPrepTimeMinutes,
+    default_service_mode: payload.defaultServiceMode,
+    allow_change_service_mode_on_open: payload.allowChangeServiceModeOnOpen,
+    semaphore_warning_percent: payload.semaphoreWarningPercent,
+    semaphore_delay_percent: payload.semaphoreDelayPercent,
+    coordination_tolerance_minutes: payload.coordinationToleranceMinutes,
   }
 }
 
@@ -538,15 +591,15 @@ export const settingsService = {
       ? settingsMockRepository.listKitchenAreas()
       : asRecordList(await getJson(API_ENDPOINTS.settings.kitchenAreas)).map(mapKitchenArea),
 
-  createKitchenArea: (payload: KitchenAreaPayload): Promise<KitchenArea> =>
+  createKitchenArea: async (payload: KitchenAreaPayload): Promise<KitchenArea> =>
     env.useMocks
       ? settingsMockRepository.createKitchenArea(payload)
-      : sendJson('post', API_ENDPOINTS.settings.kitchenAreas, payload),
+      : mapKitchenArea(await sendJson('post', API_ENDPOINTS.settings.kitchenAreas, kitchenAreaToDto(payload))),
 
-  updateKitchenArea: (id: string, payload: KitchenAreaPayload): Promise<KitchenArea> =>
+  updateKitchenArea: async (id: string, payload: KitchenAreaPayload): Promise<KitchenArea> =>
     env.useMocks
       ? settingsMockRepository.updateKitchenArea(id, payload)
-      : sendJson('put', withId(API_ENDPOINTS.settings.kitchenAreas, id), payload),
+      : mapKitchenArea(await sendJson('put', withId(API_ENDPOINTS.settings.kitchenAreas, id), kitchenAreaToDto(payload))),
 
   deleteKitchenArea: (id: string): Promise<void> =>
     env.useMocks
@@ -689,13 +742,13 @@ export const settingsService = {
       ? settingsMockRepository.reorderOrderStatuses(ids)
       : sendJson('patch', `${API_ENDPOINTS.settings.orderStatuses}/reorder`, { ids }),
 
-  getGeneral: (): Promise<GeneralSettings> =>
-    env.useMocks ? settingsMockRepository.getGeneral() : getJson(API_ENDPOINTS.settings.general),
+  getGeneral: async (): Promise<GeneralSettings> =>
+    env.useMocks ? settingsMockRepository.getGeneral() : mapGeneral(await getJson(API_ENDPOINTS.settings.general)),
 
-  updateGeneral: (payload: GeneralSettings): Promise<GeneralSettings> =>
+  updateGeneral: async (payload: GeneralSettings): Promise<GeneralSettings> =>
     env.useMocks
       ? settingsMockRepository.updateGeneral(payload)
-      : sendJson('put', API_ENDPOINTS.settings.general, payload),
+      : mapGeneral(await sendJson('put', API_ENDPOINTS.settings.general, generalToDto(payload))),
 
   getChecklist: (): Promise<ChecklistItem[]> => (env.useMocks ? buildChecklist() : getJson(API_ENDPOINTS.settings.checklist)),
 

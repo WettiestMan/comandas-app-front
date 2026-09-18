@@ -45,18 +45,41 @@ export function Sidebar() {
         </div>
 
         <nav className="ds-sidebar__nav" aria-label="Navegación principal">
-          {items.map(({ key, path, label, icon: Icon }) => (
-            <NavLink
-              key={key}
-              to={path}
-              onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) =>
-                `ds-sidebar__link${isActive ? ' ds-sidebar__link--active' : ''}`
-              }
-            >
-              <Icon size={18} aria-hidden />
-              <span>{label}</span>
-            </NavLink>
+          {items.map(({ key, path, label, icon: Icon, children }) => (
+            <div key={key} className={children?.length ? 'ds-sidebar__group' : undefined}>
+              <NavLink
+                to={path}
+                end={Boolean(children?.length)}
+                onClick={() => setSidebarOpen(false)}
+                className={({ isActive }) =>
+                  `ds-sidebar__link${isActive ? ' ds-sidebar__link--active' : ''}`
+                }
+              >
+                <Icon size={18} aria-hidden />
+                <span>{label}</span>
+              </NavLink>
+              {children && children.length > 0 ? (
+                <div className="ds-sidebar__children">
+                  {children.map((child) => {
+                    const ChildIcon = child.icon
+                    return (
+                      <NavLink
+                        key={child.key}
+                        to={child.path}
+                        end
+                        onClick={() => setSidebarOpen(false)}
+                        className={({ isActive }) =>
+                          `ds-sidebar__link ds-sidebar__link--child${isActive ? ' ds-sidebar__link--active' : ''}`
+                        }
+                      >
+                        <ChildIcon size={16} aria-hidden />
+                        <span>{child.label}</span>
+                      </NavLink>
+                    )
+                  })}
+                </div>
+              ) : null}
+            </div>
           ))}
         </nav>
 

@@ -22,6 +22,7 @@ import {
   type KitchenArea,
   type Supply,
 } from '@/modules/settings/types/settings.types'
+import { COURSE_LABELS, courseFromCategory } from '@/modules/kitchen/constants/kitchen.constants'
 
 export function SettingsDishesPage() {
   const queryClient = useQueryClient()
@@ -107,6 +108,11 @@ export function SettingsDishesPage() {
             },
             { key: 'price', header: 'Precio', render: (row) => <span className="settings-price">{formatCurrency(row.salePrice ?? 0)}</span> },
             { key: 'time', header: 'Tiempo', render: (row) => `${row.timeMinutes ?? 0} min` },
+            {
+              key: 'course',
+              header: 'Course',
+              render: (row) => COURSE_LABELS[row.serviceCourse] ?? row.category,
+            },
             {
               key: 'recipe',
               header: 'Receta',
@@ -221,6 +227,7 @@ function DishFormModal({
       slug: dish?.slug ?? '',
       category: dish?.category ?? 'Platos Fuertes / Fondos',
       kitchenAreaId: dish?.kitchenAreaId ?? areas[0]?.id ?? '',
+      serviceCourse: dish?.serviceCourse ?? courseFromCategory(dish?.category ?? 'Platos Fuertes / Fondos'),
       salePrice: dish?.salePrice ?? 0,
       cost: dish?.cost ?? 0,
       timeMinutes: dish?.timeMinutes ?? 15,
@@ -305,6 +312,15 @@ function DishFormModal({
             options={areas.map((area) => ({ value: area.id, label: area.name }))}
             error={form.formState.errors.kitchenAreaId?.message}
             {...form.register('kitchenAreaId')}
+          />
+          <Select
+            label="Course predeterminado"
+            options={(Object.keys(COURSE_LABELS) as Array<keyof typeof COURSE_LABELS>).map((key) => ({
+              value: key,
+              label: COURSE_LABELS[key],
+            }))}
+            error={form.formState.errors.serviceCourse?.message}
+            {...form.register('serviceCourse')}
           />
           <Input label="Precio Venta (PEN)" type="number" step="0.01" error={form.formState.errors.salePrice?.message} {...form.register('salePrice')} />
           <Input label="Costo (PEN)" type="number" step="0.01" error={form.formState.errors.cost?.message} {...form.register('cost')} />

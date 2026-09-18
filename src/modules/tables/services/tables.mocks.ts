@@ -419,6 +419,7 @@ async function createSeedSession(input: {
     waiterName: input.waiterName,
     dinerCount: input.dinerCount,
     notes: input.notes,
+    serviceMode: 'COORDINATED',
     openedAt: input.openedAt,
     closedAt: null,
     status: 'OPEN',
@@ -647,6 +648,7 @@ export const tablesMockRepository = {
       waiterName: payload.waiterName,
       dinerCount: payload.dinerCount,
       notes: payload.notes?.trim() ?? '',
+      serviceMode: payload.serviceMode ?? 'COORDINATED',
       openedAt: new Date().toISOString(),
       closedAt: null,
       status: 'OPEN',
@@ -1212,6 +1214,17 @@ export const tablesMockRepository = {
     db.billRequestedSessionIds.delete(session.id)
     const table = await mapTable(tableId)
     return { session: clone(session), table }
+  },
+
+  async updateServiceMode(sessionId: string, serviceMode: TableSession['serviceMode']): Promise<TableSession> {
+    await wait()
+    await seedIfNeeded()
+    const session = requireFound(
+      db.sessions.find((item) => item.id === sessionId && item.status === 'OPEN'),
+      'La sesión de mesa no está abierta.',
+    )
+    session.serviceMode = serviceMode
+    return clone(session)
   },
 }
 
