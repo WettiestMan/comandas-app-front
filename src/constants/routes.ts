@@ -11,6 +11,8 @@ export const ROUTES = {
   tablePayment: '/tables/:tableId/pay',
   orders: '/orders',
   kitchen: '/kitchen',
+  kitchenCoordination: '/kitchen/coordination',
+  kitchenDispatch: '/kitchen/dispatch',
   inventory: '/inventory',
   products: '/products',
   recipes: '/recipes',

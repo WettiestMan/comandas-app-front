@@ -37,6 +37,7 @@ import type {
   StaffUser,
   StaffUserPayload,
 } from '@/modules/settings/types/settings.types'
+import { courseFromCategory } from '@/modules/kitchen/constants/kitchen.constants'
 import type { PaginatedResult } from '@/types/pagination.types'
 import {
   ACCESS_PERMISSION_CATALOG,
@@ -131,7 +132,11 @@ const seedKitchenAreas: KitchenArea[] = [
     id: 'area-hot',
     name: 'Cocina Caliente',
     slug: 'cocina-caliente',
+    description: 'Parrilla, wok y fondos calientes.',
+    icon: 'flame',
     color: 'red',
+    sortOrder: 1,
+    isActive: true,
     targetTimeMinutes: 15,
     warningPercent: 70,
     delayPercent: 100,
@@ -140,7 +145,11 @@ const seedKitchenAreas: KitchenArea[] = [
     id: 'area-cold',
     name: 'Cocina Fría',
     slug: 'cocina-fria',
+    description: 'Ceviches, causas y ensaladas.',
+    icon: 'snowflake',
     color: 'blue',
+    sortOrder: 2,
+    isActive: true,
     targetTimeMinutes: 15,
     warningPercent: 70,
     delayPercent: 100,
@@ -149,7 +158,11 @@ const seedKitchenAreas: KitchenArea[] = [
     id: 'area-bar',
     name: 'Barra',
     slug: 'barra',
+    description: 'Bebidas, cócteles y jugos.',
+    icon: 'wine',
     color: 'green',
+    sortOrder: 3,
+    isActive: true,
     targetTimeMinutes: 15,
     warningPercent: 70,
     delayPercent: 100,
@@ -158,14 +171,19 @@ const seedKitchenAreas: KitchenArea[] = [
     id: 'area-dessert',
     name: 'Postres',
     slug: 'postres',
+    description: 'Repostería y postres de servicio.',
+    icon: 'cake',
     color: 'orange',
+    sortOrder: 4,
+    isActive: true,
     targetTimeMinutes: 15,
     warningPercent: 70,
     delayPercent: 100,
   },
 ]
 
-const seedDishes: Dish[] = [
+const seedDishes: Dish[] = (
+  [
   {
     id: 'dish-1',
     name: 'Lomo Saltado Criollo Tradicional',
@@ -346,7 +364,10 @@ const seedDishes: Dish[] = [
     allergens: ['Bean Soya'],
     recipeItemCount: 6,
   },
-]
+] satisfies Omit<Dish, 'serviceCourse'>[]).map((dish) => ({
+  ...dish,
+  serviceCourse: courseFromCategory(dish.category),
+}))
 
 const seedWarehouses: Warehouse[] = [
   {
@@ -521,6 +542,11 @@ const seedGeneral: GeneralSettings = {
   requireWaiterConfirmation: false,
   allowNegativeStock: false,
   defaultPrepTimeMinutes: 15,
+  defaultServiceMode: 'COORDINATED',
+  allowChangeServiceModeOnOpen: true,
+  semaphoreWarningPercent: 70,
+  semaphoreDelayPercent: 100,
+  coordinationToleranceMinutes: 5,
 }
 
 const seedZones: Zone[] = [
@@ -680,7 +706,12 @@ function presentRecipeItem(item: RecipeRecord): DishRecipeItem {
 
 function presentDish(dish: Dish): DishDetail {
   const recipeItems = db.recipeItems.filter((item) => item.dishId === dish.id).map(presentRecipeItem)
-  return { ...structuredClone(dish), recipeItemCount: recipeItems.length, recipeItems }
+  return {
+    ...structuredClone(dish),
+    serviceCourse: dish.serviceCourse ?? courseFromCategory(dish.category),
+    recipeItemCount: recipeItems.length,
+    recipeItems,
+  }
 }
 
 function presentDishDetail(dish: Dish): DishDetail {
@@ -809,7 +840,16 @@ export const settingsMockRepository = {
     if (db.kitchenAreas.some((item) => item.slug === slug)) {
       throw new SettingsValidationError({ slug: 'Ya existe un área con este identificador.' })
     }
-    const area: KitchenArea = { ...payload, id: createId('area'), name: payload.name.trim(), slug }
+    const area: KitchenArea = {
+      ...payload,
+      id: createId('area'),
+      name: payload.name.trim(),
+      slug,
+      description: payload.description?.trim() ?? '',
+      icon: payload.icon || 'utensils',
+      sortOrder: payload.sortOrder ?? db.kitchenAreas.length + 1,
+      isActive: payload.isActive ?? true,
+    }
     db.kitchenAreas.push(area)
     return structuredClone(area)
   },
@@ -882,6 +922,7 @@ export const settingsMockRepository = {
       slug,
       sku: nextCorrelative(skuPrefix(payload.category), db.dishes.map((item) => item.sku)),
       description: payload.description.trim(),
+      serviceCourse: payload.serviceCourse ?? courseFromCategory(payload.category),
       recipeItemCount: 0,
     }
     db.dishes.unshift(dish)
@@ -904,6 +945,7 @@ export const settingsMockRepository = {
       slug,
       sku: current.sku,
       description: payload.description.trim(),
+      serviceCourse: payload.serviceCourse ?? courseFromCategory(payload.category),
     })
     replaceRecipe(id, recipeItems)
     return presentDishDetail(current)
@@ -1181,6 +1223,9 @@ export const settingsMockRepository = {
     await wait()
     if (payload.defaultPrepTimeMinutes <= 0) {
       throw new SettingsValidationError({ defaultPrepTimeMinutes: 'El tiempo por defecto debe ser mayor a 0.' })
+    }
+    if (payload.semaphoreWarningPercent <= 0 || payload.semaphoreWarningPercent > payload.semaphoreDelayPercent) {
+      throw new SettingsValidationError({ semaphoreWarningPercent: 'La advertencia debe ser menor o igual a la demora.' })
     }
     db.general = { ...payload }
     return structuredClone(db.general)

@@ -20,6 +20,8 @@ import { useCloseTableMutation, useOpenTableMutation, useTableServiceQuery, useW
 import { accountsService } from '@/modules/tables/services/accounts.service'
 import { ordersService } from '@/modules/tables/services/orders.service'
 import { paymentsService } from '@/modules/tables/services/payments.service'
+import { kitchenService } from '@/modules/kitchen/services/kitchen.service'
+import { tablesService } from '@/modules/tables/services/tables.service'
 import { settingsService } from '@/modules/settings/services/settings.service'
 import { useTablesUiStore } from '@/modules/tables/store/tables.ui.store'
 import type { OrderItem, PreBill } from '@/modules/tables/types'
@@ -144,6 +146,15 @@ export function TableServicePage() {
       <TableServiceHeader
         table={table}
         session={session}
+        onServiceModeChange={(mode) => {
+          if (!session) return
+          void Promise.all([
+            tablesService.updateServiceMode(session.id, mode),
+            kitchenService.updateServiceMode(session.id, mode),
+          ])
+            .then(() => invalidate())
+            .catch((err) => setError(getErrorMessage(err)))
+        }}
         actions={
           session ? (
             <>
@@ -238,6 +249,7 @@ export function TableServicePage() {
             waiterId: values.waiterId,
             waiterName: values.waiterName,
             notes: values.notes,
+            serviceMode: values.serviceMode,
           })
           setOpenTable(false)
           await invalidate()

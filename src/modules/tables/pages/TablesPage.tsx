@@ -95,9 +95,10 @@ export function TablesPage() {
               tableId: opening.id,
               dinerCount: Number(values.dinerCount),
               waiterId: values.waiterId,
-              waiterName: values.waiterName,
-              notes: values.notes,
-            })
+            waiterName: values.waiterName,
+            notes: values.notes,
+            serviceMode: values.serviceMode,
+          })
             const id = opening.id
             setOpening(null)
             void navigate(tableServicePath(id))

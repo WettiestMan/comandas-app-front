@@ -5,7 +5,6 @@ import {
   CookingPot,
   CreditCard,
   Flame,
-  KeyRound,
   ListOrdered,
   Package,
   Shield,

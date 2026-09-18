@@ -1,8 +1,14 @@
+import { useQuery } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { Button, Input, Modal, Select, Textarea } from '@/design-system'
+import { queryKeys } from '@/constants/queryKeys'
+import { SERVICE_MODE_LABELS } from '@/modules/kitchen/constants/kitchen.constants'
+import type { ServiceMode } from '@/modules/kitchen/types/kitchen.types'
+import { settingsService } from '@/modules/settings/services/settings.service'
 import { openTableSchema, tablesResolver, type OpenTableFormValues } from '@/modules/tables/schemas/tables.schemas'
 import type { FloorWaiter, Table } from '@/modules/tables/types'
 import { getValidationErrors } from '@/utils/errorHandler'
+import '@/styles/kitchen.css'
 
 interface OpenTableModalProps {
   table: Table | null
@@ -23,6 +29,13 @@ export function OpenTableModal({
   onClose,
   onSubmit,
 }: OpenTableModalProps) {
+  const generalQuery = useQuery({
+    queryKey: queryKeys.settings.general,
+    queryFn: settingsService.getGeneral,
+    enabled: open,
+  })
+  const defaultMode = (generalQuery.data?.defaultServiceMode ?? 'COORDINATED') as ServiceMode
+  const canChangeMode = generalQuery.data?.allowChangeServiceModeOnOpen ?? true
   const options = [
     ...(currentWaiter && !waiters.some((waiter) => waiter.id === currentWaiter.id) ? [currentWaiter] : []),
     ...waiters,
@@ -32,6 +45,7 @@ export function OpenTableModal({
     values: {
       dinerCount: 1,
       waiterId: currentWaiter?.id ?? waiters[0]?.id ?? '',
+      serviceMode: defaultMode,
       notes: '',
     },
   })
@@ -84,6 +98,15 @@ export function OpenTableModal({
           error={form.formState.errors.waiterId?.message}
           {...form.register('waiterId')}
         />
+        <fieldset className="kitchen-service-mode" disabled={!canChangeMode}>
+          <legend className="ds-input__label">Forma de servicio</legend>
+          {(Object.keys(SERVICE_MODE_LABELS) as ServiceMode[]).map((mode) => (
+            <label key={mode}>
+              <input type="radio" value={mode} checked={form.watch('serviceMode') === mode} onChange={() => form.setValue('serviceMode', mode)} />
+              {mode === 'AS_READY' ? 'Servir platos al estar listos' : 'Coordinar platos por tiempo'}
+            </label>
+          ))}
+        </fieldset>
         <Textarea label="Notas iniciales" rows={3} {...form.register('notes')} />
       </form>
     </Modal>

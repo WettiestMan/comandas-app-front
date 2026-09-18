@@ -48,6 +48,7 @@ export const ORDER_ITEM_STATUS_LABELS: Record<OrderItemStatus, string> = {
   READY_TO_SERVE: 'Listo para servir',
   SERVED: 'Servido',
   CANCELLED: 'Cancelado',
+  REJECTED: 'Rechazado',
 }
 
 export const ORDER_ITEM_STATUS_BADGE: Record<OrderItemStatus, StatusVariant> = {
@@ -59,6 +60,7 @@ export const ORDER_ITEM_STATUS_BADGE: Record<OrderItemStatus, StatusVariant> = {
   READY_TO_SERVE: 'success',
   SERVED: 'success',
   CANCELLED: 'danger',
+  REJECTED: 'danger',
 }
 
 export const GENERAL_ACCOUNT_NAME = 'Cuenta General'

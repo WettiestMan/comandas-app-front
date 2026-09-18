@@ -508,7 +508,8 @@ Abre la mesa: `OCCUPIED`, registra hora/mesero/comensales, crea **Cuenta General
   "diner_count": 4,
   "waiter_id": "waiter-1",
   "waiter_name": "Juan Pérez",
-  "notes": "Mesa junto a la ventana"
+  "notes": "Mesa junto a la ventana",
+  "service_mode": "COORDINATED"
 }
 ```
 

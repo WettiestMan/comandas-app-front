@@ -5,6 +5,7 @@ import {
   DISH_ALLERGENS,
   DISH_CATEGORIES,
   DISH_MODIFIERS,
+  DISH_SERVICE_COURSES,
   SUPPLY_CATEGORIES,
 } from '@/modules/settings/types/settings.types'
 
@@ -39,7 +40,11 @@ export type BranchFormValues = z.infer<typeof branchSchema>
 export const kitchenAreaSchema = z.object({
   name: z.string().min(1, 'El nombre del área es obligatorio'),
   slug: z.string(),
+  description: z.string(),
+  icon: z.string().min(1, 'Selecciona un icono'),
   color: z.enum(['red', 'blue', 'green', 'orange', 'purple', 'amber']),
+  sortOrder: z.coerce.number().int().min(0),
+  isActive: z.boolean(),
   targetTimeMinutes: z.coerce.number().min(1, 'El tiempo objetivo debe ser mayor a 0'),
   warningPercent: z.coerce.number().min(0).max(100),
   delayPercent: z.coerce.number().min(0).max(200),
@@ -57,6 +62,7 @@ export const dishSchema = z.object({
   slug: z.string(),
   category: z.enum(DISH_CATEGORIES),
   kitchenAreaId: z.string().min(1, 'Selecciona un área de cocina'),
+  serviceCourse: z.enum(DISH_SERVICE_COURSES),
   salePrice: z.coerce.number().min(0, 'El precio no puede ser negativo'),
   cost: z.coerce.number().min(0, 'El costo no puede ser negativo'),
   timeMinutes: z.coerce.number().min(1, 'El tiempo debe ser mayor a 0'),
@@ -134,6 +140,11 @@ export const generalSchema = z.object({
   requireWaiterConfirmation: z.boolean(),
   allowNegativeStock: z.boolean(),
   defaultPrepTimeMinutes: z.coerce.number().min(1, 'El tiempo por defecto debe ser mayor a 0'),
+  defaultServiceMode: z.enum(['AS_READY', 'COORDINATED']),
+  allowChangeServiceModeOnOpen: z.boolean(),
+  semaphoreWarningPercent: z.coerce.number().min(1).max(100),
+  semaphoreDelayPercent: z.coerce.number().min(1).max(200),
+  coordinationToleranceMinutes: z.coerce.number().min(0).max(60),
 })
 
 export type GeneralFormValues = z.infer<typeof generalSchema>

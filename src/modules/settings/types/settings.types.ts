@@ -44,7 +44,11 @@ export interface KitchenArea {
   id: string
   name: string
   slug: string
+  description: string
+  icon: string
   color: KitchenAreaColor
+  sortOrder: number
+  isActive: boolean
   targetTimeMinutes: number
   warningPercent: number
   delayPercent: number
@@ -60,6 +64,10 @@ export const DISH_CATEGORIES = [
 ] as const
 
 export type DishCategory = (typeof DISH_CATEGORIES)[number]
+
+export const DISH_SERVICE_COURSES = ['STARTER', 'MAIN', 'DESSERT', 'DRINK', 'OTHER'] as const
+
+export type DishServiceCourse = (typeof DISH_SERVICE_COURSES)[number]
 
 export const DISH_MODIFIERS = [
   'Término de Cocción',
@@ -88,6 +96,7 @@ export interface Dish {
   slug: string
   category: DishCategory
   kitchenAreaId: string
+  serviceCourse: DishServiceCourse
   salePrice: number
   cost: number
   timeMinutes: number
@@ -111,9 +120,10 @@ export interface DishDetail extends Dish {
   recipeItems: DishRecipeItem[]
 }
 
-export type DishPayload = Omit<Dish, 'id' | 'sku' | 'recipeItemCount' | 'recipeItems'> & {
+export type DishPayload = Omit<Dish, 'id' | 'sku' | 'recipeItemCount' | 'recipeItems' | 'serviceCourse'> & {
   sku?: string
   recipeItems?: DishRecipeItemPayload[]
+  serviceCourse?: DishServiceCourse
 }
 
 export const SUPPLY_CATEGORIES = [
@@ -213,6 +223,11 @@ export interface GeneralSettings {
   requireWaiterConfirmation: boolean
   allowNegativeStock: boolean
   defaultPrepTimeMinutes: number
+  defaultServiceMode: 'AS_READY' | 'COORDINATED'
+  allowChangeServiceModeOnOpen: boolean
+  semaphoreWarningPercent: number
+  semaphoreDelayPercent: number
+  coordinationToleranceMinutes: number
 }
 
 export interface ChecklistItem {

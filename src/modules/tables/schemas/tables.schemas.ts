@@ -9,6 +9,7 @@ export function tablesResolver<T extends FieldValues>(schema: z.ZodTypeAny): Res
 export const openTableSchema = z.object({
   dinerCount: z.coerce.number().int().min(1, 'Indica al menos 1 comensal'),
   waiterId: z.string().min(1, 'Selecciona el mesero responsable'),
+  serviceMode: z.enum(['AS_READY', 'COORDINATED']),
   notes: z.string().max(280, 'Máximo 280 caracteres').optional().or(z.literal('')),
 })
 

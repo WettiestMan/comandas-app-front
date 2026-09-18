@@ -34,6 +34,7 @@ export interface TableSession {
   waiterName: string
   dinerCount: number
   notes: string
+  serviceMode: 'AS_READY' | 'COORDINATED'
   openedAt: string
   closedAt: string | null
   status: TableSessionStatus
@@ -54,6 +55,7 @@ export interface OpenTablePayload {
   waiterId: string
   waiterName: string
   notes?: string
+  serviceMode: 'AS_READY' | 'COORDINATED'
 }
 
 export interface CloseTableResult {

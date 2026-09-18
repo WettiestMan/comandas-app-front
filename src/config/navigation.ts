@@ -11,6 +11,8 @@ import {
   Table2,
   Users,
   BookOpen,
+  Layers,
+  Truck,
 } from 'lucide-react'
 import { PERMISSIONS, type Permission } from '@/constants/permissions'
 import { type RoleCode, ROLES } from '@/constants/roles'
@@ -49,6 +51,7 @@ export interface NavigationItem {
    * `requiredPermissions` once the backend defines the real permission.
    */
   requiredRoles?: RoleCode[]
+  children?: NavigationItem[]
   order: number
 }
 
@@ -94,12 +97,44 @@ export const navigationConfig: NavigationItem[] = [
   {
     key: 'kitchen',
     label: 'Cocina',
-    description: 'Cola de preparación en tiempo real por estación de cocina y bar.',
+    description: 'KDS, coordinación de pase y despacho a mesa.',
     path: ROUTES.kitchen,
     icon: CookingPot,
     accent: 'rose',
     requiredPermissions: [PERMISSIONS.KDS_VER],
     order: 40,
+    children: [
+      {
+        key: 'kitchen-kds',
+        label: 'KDS',
+        description: 'Cola de preparación en tiempo real por estación.',
+        path: ROUTES.kitchen,
+        icon: CookingPot,
+        accent: 'rose',
+        requiredPermissions: [PERMISSIONS.KDS_VER],
+        order: 41,
+      },
+      {
+        key: 'kitchen-coordination',
+        label: 'Coordinación',
+        description: 'Pase / expediter por mesa y course.',
+        path: ROUTES.kitchenCoordination,
+        icon: Layers,
+        accent: 'rose',
+        requiredPermissions: [PERMISSIONS.KDS_VER],
+        order: 42,
+      },
+      {
+        key: 'kitchen-dispatch',
+        label: 'Despacho',
+        description: 'Platos listos para servir, agrupados por mesa.',
+        path: ROUTES.kitchenDispatch,
+        icon: Truck,
+        accent: 'rose',
+        requiredPermissions: [PERMISSIONS.KDS_VER],
+        order: 43,
+      },
+    ],
   },
   {
     key: 'inventory',
@@ -206,10 +241,21 @@ export function filterNavigationForUser(
       const rolesOk = !item.requiredRoles || item.requiredRoles.some((role) => ownedRoles.has(role))
       return permissionsOk && rolesOk
     })
+    .map((item) => ({
+      ...item,
+      children: item.children ? filterNavigationForUser(item.children, permissions, roles) : undefined,
+    }))
     .slice()
     .sort((a, b) => a.order - b.order)
 }
 
 export function findNavigationItemByPath(path: string): NavigationItem | undefined {
-  return navigationConfig.find((item) => path === item.path || path.startsWith(`${item.path}/`))
+  for (const item of navigationConfig) {
+    if (item.children) {
+      const child = [...item.children].sort((a, b) => b.path.length - a.path.length).find((entry) => path === entry.path || path.startsWith(`${entry.path}/`))
+      if (child) return child
+    }
+    if (path === item.path || path.startsWith(`${item.path}/`)) return item
+  }
+  return undefined
 }
