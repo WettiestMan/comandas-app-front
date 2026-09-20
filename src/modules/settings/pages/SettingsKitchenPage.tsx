@@ -173,7 +173,7 @@ function KitchenTimesForm({
           <Input label="Tolerancia coordinación (min)" type="number" error={form.formState.errors.coordinationToleranceMinutes?.message} {...form.register('coordinationToleranceMinutes')} />
           <Input label="Tiempo prep. por defecto (min)" type="number" error={form.formState.errors.defaultPrepTimeMinutes?.message} {...form.register('defaultPrepTimeMinutes')} />
         </form>
-        <p className="settings-muted">Después del porcentaje de advertencia el plato se marca DEMORADO. 0–70% normal, &gt;70–100% por vencer, &gt;100% demorado.</p>
+        <p className="settings-muted">Después del porcentaje de advertencia el plato se marca DEMORADO. 0–{form.getValues('semaphoreWarningPercent')}% normal, &gt;{form.getValues('semaphoreWarningPercent')}–{form.getValues('semaphoreDelayPercent')}% por vencer, &gt;{form.getValues('semaphoreDelayPercent')}% demorado.</p>
       </SettingsSection>
       <SettingsSection title="Modo de servicio predeterminado" description="Se aplica al abrir una mesa. El mesero puede cambiarlo si está permitido.">
         <div className="kitchen-service-mode">
