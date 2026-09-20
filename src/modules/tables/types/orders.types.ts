@@ -52,7 +52,18 @@ export interface OrderItem {
   cancellationReasonId: string | null
   cancellationReasonName: string | null
   cancellationNote: string | null
+  startedQty: number
+  preparedQty: number
+  releasedQty: number
+  servedQty: number
+  toPrepareQty: number
+  toReleaseQty: number
+  toServeQty: number
+  serviceMode: 'AS_READY' | 'COORDINATED' | null
+  serviceCourse: string | null
 }
+
+export type OrderServiceMode = 'AS_READY' | 'COORDINATED'
 
 export interface Order {
   id: string
@@ -61,6 +72,8 @@ export interface Order {
   tableId: string
   status: OrderLifecycleStatus
   notes: string
+  /** Null while the draft still inherits the table session default. */
+  serviceMode: OrderServiceMode | null
   createdAt: string
   sentAt: string | null
   items: OrderItem[]
@@ -92,4 +105,12 @@ export interface CancelOrderItemPayload {
   itemId: string
   reasonId: string
   note?: string
+}
+
+export interface UpdateDraftPayload {
+  serviceMode: OrderServiceMode
+}
+
+export interface SendOrderPayload {
+  serviceMode?: OrderServiceMode
 }

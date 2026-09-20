@@ -19,8 +19,10 @@ export function TablesPage() {
   const { user } = useAuth()
   const statusFilter = useTablesUiStore((state) => state.statusFilter)
   const selectedTableId = useTablesUiStore((state) => state.selectedTableId)
+  const mineOnly = useTablesUiStore((state) => state.mineOnly)
   const setStatusFilter = useTablesUiStore((state) => state.setStatusFilter)
   const setSelectedTableId = useTablesUiStore((state) => state.setSelectedTableId)
+  const setMineOnly = useTablesUiStore((state) => state.setMineOnly)
   const [opening, setOpening] = useState<Table | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -30,9 +32,13 @@ export function TablesPage() {
 
   const tables = useMemo(() => tablesQuery.data ?? [], [tablesQuery.data])
   const selected = tables.find((table) => table.id === selectedTableId) ?? null
+  const scoped = useMemo(
+    () => (mineOnly && user ? tables.filter((table) => table.waiterId === String(user.id)) : tables),
+    [mineOnly, tables, user],
+  )
   const visible = useMemo(
-    () => (statusFilter === 'ALL' ? tables : tables.filter((table) => table.status === statusFilter)),
-    [statusFilter, tables],
+    () => (statusFilter === 'ALL' ? scoped : scoped.filter((table) => table.status === statusFilter)),
+    [statusFilter, scoped],
   )
 
   return (
@@ -54,7 +60,11 @@ export function TablesPage() {
         </div>
       ) : (
         <>
-          <TableFilterBar tables={tables} value={statusFilter} onChange={setStatusFilter} />
+          <TableFilterBar tables={scoped} value={statusFilter} onChange={setStatusFilter} />
+          <label className="tables-filter">
+            <input type="checkbox" checked={mineOnly} onChange={(event) => setMineOnly(event.target.checked)} />
+            Mis mesas
+          </label>
           <div className="tables-floor">
             {visible.length === 0 ? (
               <EmptyState

@@ -12,7 +12,6 @@ import {
   Users,
   BookOpen,
   Layers,
-  Truck,
 } from 'lucide-react'
 import { PERMISSIONS, type Permission } from '@/constants/permissions'
 import { type RoleCode, ROLES } from '@/constants/roles'
@@ -97,7 +96,7 @@ export const navigationConfig: NavigationItem[] = [
   {
     key: 'kitchen',
     label: 'Cocina',
-    description: 'KDS, coordinación de pase y despacho a mesa.',
+    description: 'Preparación por estación y pase a entrega.',
     path: ROUTES.kitchen,
     icon: CookingPot,
     accent: 'rose',
@@ -105,9 +104,9 @@ export const navigationConfig: NavigationItem[] = [
     order: 40,
     children: [
       {
-        key: 'kitchen-kds',
-        label: 'KDS',
-        description: 'Cola de preparación en tiempo real por estación.',
+        key: 'kitchen-prep',
+        label: 'Preparación · KDS',
+        description: 'Pedidos por estación de cocina.',
         path: ROUTES.kitchen,
         icon: CookingPot,
         accent: 'rose',
@@ -115,24 +114,14 @@ export const navigationConfig: NavigationItem[] = [
         order: 41,
       },
       {
-        key: 'kitchen-coordination',
-        label: 'Coordinación',
-        description: 'Pase / expediter por mesa y course.',
-        path: ROUTES.kitchenCoordination,
+        key: 'kitchen-pass',
+        label: 'Pase / Entrega',
+        description: 'Pedidos agrupados por mesa y envío a cocina.',
+        path: ROUTES.kitchenPass,
         icon: Layers,
         accent: 'rose',
         requiredPermissions: [PERMISSIONS.KDS_VER],
         order: 42,
-      },
-      {
-        key: 'kitchen-dispatch',
-        label: 'Despacho',
-        description: 'Platos listos para servir, agrupados por mesa.',
-        path: ROUTES.kitchenDispatch,
-        icon: Truck,
-        accent: 'rose',
-        requiredPermissions: [PERMISSIONS.KDS_VER],
-        order: 43,
       },
     ],
   },

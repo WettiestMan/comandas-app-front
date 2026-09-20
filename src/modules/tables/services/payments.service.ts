@@ -3,6 +3,7 @@ import { API_ENDPOINTS } from '@/services/api/endpoints'
 import { httpClient } from '@/services/api/httpClient'
 import { settingsService } from '@/modules/settings/services/settings.service'
 import { tablesMockRepository } from '@/modules/tables/services/tables.mocks'
+import { mapPayment, mapPreBill } from '@/modules/tables/services/tables.mapper'
 import type { ApiResponse } from '@/types/api.types'
 import type { Payment, PaymentMethodRef, PreBill, RegisterPaymentsPayload } from '@/modules/tables/types'
 
@@ -30,13 +31,29 @@ export const paymentsService = {
       }))
   },
 
-  generatePreBill: (accountId: string): Promise<PreBill> =>
+  generatePreBill: async (accountId: string): Promise<PreBill> =>
     env.useMocks
       ? tablesMockRepository.generatePreBill(accountId)
-      : sendJson('post', `${API_ENDPOINTS.accounts}/${accountId}/pre-bill`),
+      : mapPreBill(await sendJson('post', `${API_ENDPOINTS.accounts}/${accountId}/pre-bill`)),
 
-  register: (payload: RegisterPaymentsPayload): Promise<Payment[]> =>
-    env.useMocks
-      ? tablesMockRepository.registerPayments(payload)
-      : sendJson('post', `${API_ENDPOINTS.accounts}/${payload.accountId}/payments`, payload),
+  register: async (payload: RegisterPaymentsPayload): Promise<Payment[]> => {
+    if (env.useMocks) {
+      return tablesMockRepository.registerPayments(payload)
+    }
+
+    const data = await sendJson<unknown>(
+      'post',
+      `${API_ENDPOINTS.accounts}/${payload.accountId}/payments`,
+      {
+        lines: payload.lines.map((line) => ({
+          payment_method_id: line.paymentMethodId,
+          amount: line.amount,
+          received_amount: line.receivedAmount,
+          reference: line.reference ?? null,
+        })),
+        idempotency_key: payload.idempotencyKey,
+      },
+    )
+    return Array.isArray(data) ? data.map(mapPayment) : []
+  },
 }

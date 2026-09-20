@@ -27,6 +27,11 @@ export function TableCard({ table, selected, onSelect }: TableCardProps) {
       ) : null}
       <div className="tables-card__footer">
         <Badge variant={TABLE_STATUS_BADGE[table.status]}>{TABLE_STATUS_LABELS[table.status]}</Badge>
+        {table.readyToServeQty > 0 ? (
+          <span className="tables-card__ready">{table.readyToServeQty} listos para entregar</span>
+        ) : table.pendingPrepQty > 0 || table.preparingQty > 0 ? (
+          <span className="tables-card__prep">Preparación pendiente</span>
+        ) : null}
       </div>
     </button>
   )

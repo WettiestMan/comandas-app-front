@@ -809,9 +809,14 @@ Mover un item a la cuenta `{id}` (destino). Solo cobro; **no cambia comanda ni c
 
 ```json
 {
-  "order_item_id": "itm-01"
+  "order_item_id": "itm-01",
+  "quantity": 1
 }
 ```
+
+`quantity` es opcional. Si se omite, se mueve el allocation completo. Si el item tiene más de una unidad, `quantity` permite trasladar solo parte del consumo **sin duplicar** el `order_item` ni alterar cocina.
+
+Para un traslado parcial a una cuenta ya creada, el frontend también puede usar `POST /api/accounts/{origen}/split` con `strategy: "BY_PRODUCTS"`, `account_id` destino y `quantity`.
 
 **Response 200:**
 
@@ -970,6 +975,8 @@ Obtiene el borrador de la sesión o lo crea. Una sesión tiene **como máximo un
 
 **Response 200/201:** objeto `order` con `status: "DRAFT"` e `items` (puede ir `[]`).
 
+`service_mode` nace en `null`: esta comanda hereda la modalidad de la sesión hasta que se persista un valor propio.
+
 ```json
 {
   "success": true,
@@ -980,6 +987,7 @@ Obtiene el borrador de la sesión o lo crea. Una sesión tiene **como máximo un
     "table_id": "tbl-5",
     "status": "DRAFT",
     "notes": "",
+    "service_mode": null,
     "created_at": "2026-09-14T21:10:00-05:00",
     "sent_at": null,
     "items": []
@@ -988,6 +996,28 @@ Obtiene el borrador de la sesión o lo crea. Una sesión tiene **como máximo un
 ```
 
 Permiso: `comandas.crear`
+
+---
+
+### 13b. PATCH `/api/orders/{id}`
+
+Actualiza un **borrador**. No modifica la modalidad de la mesa ni comandas ya enviadas.
+
+**Request:**
+
+```json
+{
+  "service_mode": "AS_READY"
+}
+```
+
+`service_mode`: `AS_READY` | `COORDINATED`. Una vez persistido, el GET de servicio debe devolver ese valor y no reescribirlo con el default de la sesión.
+
+**Response 200:** objeto `order`.
+
+**409:** la comanda ya no es `DRAFT`, o la mesa no está abierta.
+
+Permiso: `comandas.modificar`
 
 ---
 
@@ -1082,11 +1112,23 @@ Quitar item `DRAFT` (sin motivo). También borrar sus allocations.
 
 ### 17. POST `/api/orders/{id}/send`
 
-Confirma la comanda y la envía a cocina. El backend enruta por `kitchen_area` de cada item.
+Confirma la comanda y la envía a cocina. El backend enruta por `kitchen_area` de cada item. Los precios, modificadores, impuestos y disponibilidad se validan en servidor; no se confía en importes del cliente.
 
-**Request:** sin body.
+**Request:** body opcional. Si `service_mode` viene informado, se congela en **esta** comanda. Si no viene, se usa `order.service_mode` o, si es `null`, el de la sesión. No se altera `table_sessions.service_mode` ni comandas anteriores.
 
-**Response 200:** `order` con `status: "SENT"`, `sent_at` ISO, e items en `PENDING` (salvo cancelados).
+```json
+{
+  "service_mode": "AS_READY"
+}
+```
+
+Al confirmar la transacción:
+
+1. `orders.service_mode` queda con el valor efectivo.
+2. Cada `order_item.service_mode` copia ese valor (lo consumen KDS y Pase / Entrega).
+3. Se publican los eventos de cocina **después del commit**.
+
+**Response 200:** `order` con `status: "SENT"`, `sent_at` ISO, `service_mode` efectivo, e items en `PENDING` (salvo cancelados).
 
 ```json
 {
@@ -1258,6 +1300,7 @@ Ejemplo de motivo:
 - Una comanda puede mezclar áreas; el backend enruta por `kitchen_area`.
 - Métodos de pago y motivos **no** van hardcodeados.
 - Alergias se guardan en el `order_item`.
+- `service_mode` de comanda es independiente del de la mesa: un envío individual no cambia la atención ni los siguientes borradores.
 - Tras `send`, el cliente recarga el detalle de mesa, no el listado.
 
 ## Cómo sustituir los mocks

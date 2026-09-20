@@ -1,16 +1,17 @@
 import { KitchenStationCard } from '@/modules/kitchen/components/KitchenStationCard/KitchenStationCard'
-import type { KitchenItem } from '@/modules/kitchen/types/kitchen.types'
+import type { KitchenBoardColumn, KitchenItem } from '@/modules/kitchen/types/kitchen.types'
 import { groupItemsByStation } from '@/modules/kitchen/utils/kitchenStatus'
 
 interface KitchenStationBoardProps {
   items: KitchenItem[]
+  tab?: KitchenBoardColumn
   dispatched?: boolean
   busy?: boolean
-  onStart: (item: KitchenItem) => void
-  onReady: (item: KitchenItem) => void
+  onStart: (item: KitchenItem, quantity: number) => void
+  onReady: (item: KitchenItem, quantity: number) => void
 }
 
-export function KitchenStationBoard({ items, dispatched, busy, onStart, onReady }: KitchenStationBoardProps) {
+export function KitchenStationBoard({ items, tab, dispatched, busy, onStart, onReady }: KitchenStationBoardProps) {
   const groups = groupItemsByStation(items)
   return (
     <div className="kitchen-stations">
@@ -18,6 +19,7 @@ export function KitchenStationBoard({ items, dispatched, busy, onStart, onReady 
         <KitchenStationCard
           key={group.key}
           group={group}
+          tab={tab}
           dispatched={dispatched}
           busy={busy}
           onStart={onStart}

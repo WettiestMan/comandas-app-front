@@ -26,6 +26,7 @@ import { settingsService } from '@/modules/settings/services/settings.service'
 import { useTablesUiStore } from '@/modules/tables/store/tables.ui.store'
 import type { OrderItem, PreBill } from '@/modules/tables/types'
 import { formatDuration } from '@/modules/tables/utils/formatters'
+import { moveAmountForQuantity, sourceAllocationForItem } from '@/modules/tables/utils/accountLines'
 import { useAuth } from '@/hooks/useAuth'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { formatTime } from '@/utils/formatTime'
@@ -72,7 +73,7 @@ export function TableServicePage() {
   const createAccountMutation = useMutation({
     mutationFn: accountsService.create,
     onSuccess: async (account) => {
-      setSelectedAccountId(account.id)
+      setSelectedAccountId(String(account.id))
       setCreateOpen(false)
       await invalidate()
     },
@@ -92,16 +93,16 @@ export function TableServicePage() {
   })
 
   const moveMutation = useMutation({
-    mutationFn: ({ itemId, toAccountId }: { itemId: string; toAccountId: string }) =>
-      accountsService.moveItem(itemId, toAccountId),
-    onSuccess: async () => {
+    mutationFn: accountsService.moveItem,
+    onSuccess: async (_void, variables) => {
+      setSelectedAccountId(variables.toAccountId)
       setMoveItem(null)
       await invalidate()
     },
   })
 
   const serveMutation = useMutation({
-    mutationFn: ordersService.markItemServed,
+    mutationFn: (item: OrderItem) => ordersService.markItemServed(item.id, item.toServeQty || undefined),
     onSuccess: () => invalidate(),
   })
 
@@ -120,11 +121,30 @@ export function TableServicePage() {
     return accounts.every((account) => account.status === 'PAID' || account.status === 'CANCELLED' || account.pendingBalance <= 0)
   }, [accounts, snapshot?.session])
 
+  const busy =
+    removeItemMutation.isPending ||
+    cancelMutation.isPending ||
+    moveMutation.isPending ||
+    serveMutation.isPending ||
+    preBillMutation.isPending ||
+    createAccountMutation.isPending
+
   if (serviceQuery.isLoading) {
     return (
       <section className="tables-service">
         <Spinner size="md" label="Cargando mesa" />
       </section>
+    )
+  }
+
+  if (serviceQuery.isError && !snapshot) {
+    return (
+      <EmptyState
+        icon={Armchair}
+        title="No se pudo cargar la mesa"
+        description={getErrorMessage(serviceQuery.error)}
+        action={<Button onClick={() => void serviceQuery.refetch()}>Reintentar</Button>}
+      />
     )
   }
 
@@ -156,18 +176,7 @@ export function TableServicePage() {
             .catch((err) => setError(getErrorMessage(err)))
         }}
         actions={
-          session ? (
-            <>
-              <Can permission={PERMISSIONS.CUENTAS_GESTIONAR}>
-                <Button variant="secondary" onClick={() => setCreateOpen(true)}>
-                  + Nueva cuenta
-                </Button>
-              </Can>
-              <Can permission={PERMISSIONS.COMANDAS_CREAR}>
-                <Button onClick={() => void navigate(tableCatalogPath(table.id))}>+ Agregar pedido</Button>
-              </Can>
-            </>
-          ) : (
+          session ? undefined : (
             <Can permission={PERMISSIONS.MESAS_SESION}>
               <Button onClick={() => setOpenTable(true)}>Abrir mesa</Button>
             </Can>
@@ -183,15 +192,11 @@ export function TableServicePage() {
         />
       ) : (
         <div className="tables-service__layout">
-          <AccountPanel
-            accounts={accounts}
-            selectedAccountId={selectedAccount?.id ?? null}
-            onSelect={(account) => setSelectedAccountId(account.id)}
-            onCreate={() => setCreateOpen(true)}
-          />
           <CommandList
             orders={snapshot.orders}
             accounts={accounts}
+            allocations={snapshot.allocations}
+            busy={busy}
             onAddOrder={() => void navigate(tableCatalogPath(table.id))}
             onRemoveItem={(item) => {
               void removeItemMutation.mutateAsync(item.id).catch((err) => setError(getErrorMessage(err)))
@@ -199,23 +204,38 @@ export function TableServicePage() {
             onCancelItem={setCancelItem}
             onMoveItem={setMoveItem}
             onServeItem={(item) => {
-              void serveMutation.mutateAsync(item.id).catch((err) => setError(getErrorMessage(err)))
+              void serveMutation.mutateAsync(item).catch((err) => setError(getErrorMessage(err)))
             }}
           />
-          <OrderSummary
-            account={selectedAccount}
-            taxPercent={snapshot.taxPercent}
-            includeTaxInPrices={snapshot.includeTaxInPrices}
-            canCloseTable={canClose}
-            onPreBill={() => {
-              if (selectedAccount) {
-                void preBillMutation.mutateAsync(selectedAccount.id).catch((err) => setError(getErrorMessage(err)))
-              }
-            }}
-            onSplit={() => void navigate(tableSplitPath(table.id))}
-            onCharge={() => void navigate(tablePaymentPath(table.id))}
-            onCloseTable={() => setCloseOpen(true)}
-          />
+          <aside className="tables-billing">
+            <AccountPanel
+              accounts={accounts}
+              orders={snapshot.orders}
+              allocations={snapshot.allocations}
+              selectedAccountId={selectedAccount?.id ?? null}
+              busy={busy}
+              onSelect={(account) => setSelectedAccountId(account.id)}
+              onCreate={() => setCreateOpen(true)}
+            />
+            <OrderSummary
+              account={selectedAccount}
+              accounts={accounts}
+              orders={snapshot.orders}
+              allocations={snapshot.allocations}
+              taxPercent={snapshot.taxPercent}
+              includeTaxInPrices={snapshot.includeTaxInPrices}
+              busy={busy}
+              canCloseTable={canClose}
+              onPreBill={() => {
+                if (selectedAccount) {
+                  void preBillMutation.mutateAsync(selectedAccount.id).catch((err) => setError(getErrorMessage(err)))
+                }
+              }}
+              onSplit={() => void navigate(tableSplitPath(table.id))}
+              onCharge={() => void navigate(tablePaymentPath(table.id))}
+              onCloseTable={() => setCloseOpen(true)}
+            />
+          </aside>
         </div>
       )}
 
@@ -256,7 +276,7 @@ export function TableServicePage() {
         }}
       />
 
-      <PreBillModal bill={preBill} onClose={() => setPreBill(null)} />
+      <PreBillModal bill={preBill} tableId={tableId} onClose={() => setPreBill(null)} />
 
       <CancelItemModal
         item={cancelItem}
@@ -274,13 +294,21 @@ export function TableServicePage() {
       <MoveItemModal
         item={moveItem}
         accounts={accounts}
+        allocations={snapshot.allocations}
         loading={moveMutation.isPending}
         onClose={() => setMoveItem(null)}
-        onConfirm={async (toAccountId) => {
+        onConfirm={async (toAccountId, quantity) => {
           if (!moveItem) {
             return
           }
-          await moveMutation.mutateAsync({ itemId: moveItem.id, toAccountId })
+          const source = sourceAllocationForItem(moveItem, snapshot.allocations)
+          await moveMutation.mutateAsync({
+            orderItemId: moveItem.id,
+            toAccountId,
+            quantity,
+            sourceAccountId: source?.accountId ?? moveItem.accountId,
+            amount: moveAmountForQuantity(moveItem, snapshot.allocations, quantity),
+          })
         }}
       />
 

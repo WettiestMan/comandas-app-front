@@ -24,6 +24,42 @@ export const DISH_ALLERGEN_TO_ID: Record<DishAllergen, string> = {
   'Bean Soya': 'alg-soy',
 }
 
+export const ALLERGEN_SPANISH_BY_CODE: Record<string, string> = {
+  GLUTEN: 'Gluten',
+  DAIRY: 'Lácteos',
+  SOY: 'Soya',
+  PEANUT: 'Maní',
+  SHELLFISH: 'Mariscos',
+  FISH: 'Pescado',
+  EGG: 'Huevo',
+}
+
+export const ALLERGEN_SPANISH_BY_LABEL: Record<string, string> = {
+  'Wheat Gluten': 'Gluten',
+  'Shell Mariscos': 'Mariscos',
+  'Fish Pescado': 'Pescado',
+  'Milk Lácteos': 'Lácteos',
+  'Egg Huevo': 'Huevo',
+  'Nut Maní / Frutos Secos': 'Maní',
+  'Bean Soya': 'Soya',
+}
+
+export function spanishAllergenName(name: string, code?: string): string {
+  const normalizedCode = code?.trim().toUpperCase() ?? ''
+  if (normalizedCode && ALLERGEN_SPANISH_BY_CODE[normalizedCode]) {
+    return ALLERGEN_SPANISH_BY_CODE[normalizedCode]
+  }
+  const trimmed = name.trim()
+  if (ALLERGEN_SPANISH_BY_LABEL[trimmed]) {
+    return ALLERGEN_SPANISH_BY_LABEL[trimmed]
+  }
+  const byCodeFromName = ALLERGEN_SPANISH_BY_CODE[trimmed.toUpperCase()]
+  if (byCodeFromName) {
+    return byCodeFromName
+  }
+  return trimmed
+}
+
 export const CATALOG_MODIFIER_GROUPS: ProductModifierGroup[] = [
   {
     id: 'mod-cooking',
@@ -31,6 +67,7 @@ export const CATALOG_MODIFIER_GROUPS: ProductModifierGroup[] = [
     dishModifierName: 'Término de Cocción',
     selection: 'single',
     required: true,
+    maxSelect: 1,
     options: [
       { id: 'term-half', name: '1/2', priceDelta: 0 },
       { id: 'term-three-quarters', name: '3/4', priceDelta: 0 },
@@ -43,6 +80,7 @@ export const CATALOG_MODIFIER_GROUPS: ProductModifierGroup[] = [
     dishModifierName: 'Acompañamiento Extra',
     selection: 'multiple',
     required: false,
+    maxSelect: null,
     options: [
       { id: 'side-fries', name: 'Papas', priceDelta: 0 },
       { id: 'side-rice', name: 'Arroz', priceDelta: 0 },
@@ -55,6 +93,7 @@ export const CATALOG_MODIFIER_GROUPS: ProductModifierGroup[] = [
     dishModifierName: 'Restricciones de Ingredientes',
     selection: 'multiple',
     required: false,
+    maxSelect: null,
     options: [
       { id: 'no-onion', name: 'Sin cebolla', priceDelta: 0 },
       { id: 'no-tomato', name: 'Sin tomate', priceDelta: 0 },
@@ -67,6 +106,7 @@ export const CATALOG_MODIFIER_GROUPS: ProductModifierGroup[] = [
     dishModifierName: 'Nivel de Picante',
     selection: 'single',
     required: false,
+    maxSelect: 1,
     options: [
       { id: 'spice-mild', name: 'Suave', priceDelta: 0 },
       { id: 'spice-medium', name: 'Medio', priceDelta: 0 },

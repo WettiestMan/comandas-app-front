@@ -21,8 +21,13 @@ export interface Table {
   occupiedSince: string | null
   dinerCount: number | null
   waiterName: string | null
+  waiterId: string | null
   currentSessionId: string | null
   pendingBalance: number
+  readyToServeQty: number
+  pendingPrepQty: number
+  waitingReleaseQty: number
+  preparingQty: number
 }
 
 export type TableSessionStatus = 'OPEN' | 'CLOSED'

@@ -7,6 +7,7 @@ export function useTablesQuery() {
   return useQuery({
     queryKey: queryKeys.tables.all,
     queryFn: tablesService.list,
+    refetchInterval: 8_000,
   })
 }
 
@@ -15,6 +16,7 @@ export function useTableServiceQuery(tableId: string | undefined) {
     queryKey: queryKeys.tables.service(tableId ?? ''),
     queryFn: () => tablesService.getService(tableId as string),
     enabled: Boolean(tableId),
+    refetchInterval: 8_000,
   })
 }
 
@@ -29,6 +31,8 @@ export function useInvalidateTable(tableId?: string) {
   const queryClient = useQueryClient()
   return async () => {
     await queryClient.invalidateQueries({ queryKey: queryKeys.tables.all })
+    await queryClient.invalidateQueries({ queryKey: queryKeys.kitchen.pass })
+    await queryClient.invalidateQueries({ queryKey: queryKeys.kitchen.board })
     if (tableId) {
       await queryClient.invalidateQueries({ queryKey: queryKeys.tables.service(tableId) })
     }

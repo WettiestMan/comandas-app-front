@@ -16,6 +16,7 @@ export interface Payment {
   receivedAmount: number
   changeAmount: number
   reference: string | null
+  userName: string | null
   createdAt: string
 }
 
@@ -29,6 +30,7 @@ export interface PaymentLinePayload {
 export interface RegisterPaymentsPayload {
   accountId: string
   lines: PaymentLinePayload[]
+  idempotencyKey?: string
 }
 
 export interface PreBill {

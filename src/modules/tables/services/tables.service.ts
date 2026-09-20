@@ -65,8 +65,13 @@ function mapTable(dto: unknown): Table {
     occupiedSince: pickNullableString(row, 'occupied_since'),
     dinerCount: row.diner_count === null ? null : pickNumber(row, 'diner_count'),
     waiterName: pickNullableString(row, 'waiter_name'),
+    waiterId: pickNullableString(row, 'waiter_id'),
     currentSessionId: pickNullableString(row, 'current_session_id'),
     pendingBalance: pickNumber(row, 'pending_balance'),
+    readyToServeQty: pickNumber(row, 'ready_to_serve_qty'),
+    pendingPrepQty: pickNumber(row, 'pending_prep_qty'),
+    waitingReleaseQty: pickNumber(row, 'waiting_release_qty'),
+    preparingQty: pickNumber(row, 'preparing_qty'),
   }
 }
 
@@ -170,6 +175,15 @@ function mapOrderItem(dto: unknown): OrderItem {
     cancellationReasonId: pickNullableString(row, 'cancellation_reason_id'),
     cancellationReasonName: pickNullableString(row, 'cancellation_reason_name'),
     cancellationNote: pickNullableString(row, 'cancellation_note'),
+    startedQty: pickNumber(row, 'started_qty'),
+    preparedQty: pickNumber(row, 'prepared_qty'),
+    releasedQty: pickNumber(row, 'released_qty'),
+    servedQty: pickNumber(row, 'served_qty'),
+    toPrepareQty: pickNumber(row, 'to_prepare_qty'),
+    toReleaseQty: pickNumber(row, 'to_release_qty'),
+    toServeQty: pickNumber(row, 'to_serve_qty'),
+    serviceMode: pickString(row, 'service_mode') === 'AS_READY' ? 'AS_READY' : pickString(row, 'service_mode') === 'COORDINATED' ? 'COORDINATED' : null,
+    serviceCourse: pickNullableString(row, 'service_course'),
   }
 }
 
@@ -188,6 +202,7 @@ function mapOrder(dto: unknown): Order {
     notes: pickString(row, 'notes'),
     createdAt: pickString(row, 'created_at'),
     sentAt: pickNullableString(row, 'sent_at'),
+    serviceMode: pickString(row, 'service_mode') === 'AS_READY' ? 'AS_READY' : pickString(row, 'service_mode') === 'COORDINATED' ? 'COORDINATED' : null,
     items,
   }
 }
@@ -203,6 +218,7 @@ function mapPayment(dto: unknown): Payment {
     receivedAmount: pickNumber(row, 'received_amount'),
     changeAmount: pickNumber(row, 'change_amount'),
     reference: pickNullableString(row, 'reference'),
+    userName: pickNullableString(row, 'user_name'),
     createdAt: pickString(row, 'created_at'),
   }
 }
@@ -269,5 +285,5 @@ export const tablesService = {
   updateServiceMode: (sessionId: string, serviceMode: OpenTablePayload['serviceMode']): Promise<void> =>
     env.useMocks
       ? tablesMockRepository.updateServiceMode(sessionId, serviceMode).then(() => undefined)
-      : sendJson('patch', `${API_ENDPOINTS.tables}/${sessionId}/service-mode`, { service_mode: serviceMode }),
+      : sendJson('patch', `/table-sessions/${sessionId}/service-mode`, { service_mode: serviceMode }),
 }

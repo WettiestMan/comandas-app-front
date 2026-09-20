@@ -1,191 +1,61 @@
-# Contrato Backend — KDS / Cocina
+# Contrato Backend — Cocina (preparación y pase)
 
 El frontend consume estas operaciones en `src/modules/kitchen/services/kitchen.service.ts`.
 
-Mientras `VITE_KITCHEN_USE_MOCKS=true`, el KDS usa mocks. Si no se define,
-sigue a `VITE_USE_MOCKS`. Con `VITE_USE_MOCKS=false` el tablero lee pedidos
-reales enviados a cocina (`GET /api/kitchen/board`).
+`VITE_USE_MOCKS=false` usa Laravel. No hay Reverb/Pusher: el tiempo real es
+`GET /api/kitchen/events?after_id=` (polling autenticado) más refetch de
+tablero. Los eventos se escriben **después del commit**.
 
-Permisos actuales del seeder: `kds.ver`, `kds.gestionar`.
-`kitchen.release_coordination` queda reservado; hoy la liberación usa `kds.gestionar`.
+Permisos: `kds.ver` (consulta), `kds.gestionar` (preparar/liberar/entregar en cocina),
+`comandas.modificar` (confirmar entrega desde Mesas), `mesas.ver` (eventos de salón).
 
-Una comanda **no se parte por área**. El backend enruta **ítems**. El KDS agrupa
-visualmente por `order_id`.
+## Cantidades (fuente de verdad)
 
-Estados de ítem (no usar `FINALIZADO`):
+`served_qty ≤ released_qty ≤ prepared_qty ≤ started_qty ≤ quantity` (unidades enviadas vigentes).
 
-`PENDING` → `IN_PREPARATION` → `READY` → (`WAITING_COORDINATION` | `READY_TO_SERVE`) → `SERVED`
+En KDS:
 
-Alternativos: `CANCELLED`, `REJECTED`.
+- `pending_qty` = aún no iniciadas
+- `preparing_qty` = iniciadas y no terminadas
+- `available_qty` = preparadas y aún sin entregar (`prepared_qty - served_qty`)
+- `prepared_qty` = avance acumulado (una entrega no lo reduce)
 
-Coordinación: `table_session_id` + `account_id` + `service_course`.
-`AS_READY` pasa de `READY` a `READY_TO_SERVE` de inmediato.
+`POST /kitchen/items/{id}/start` acepta `quantity` (por defecto todas las pendientes).
+`POST /kitchen/items/{id}/ready` solo puede marcar unidades ya iniciadas (`preparing_qty`).
 
-WebSocket centralizado (`websocketClient`): `KITCHEN_ITEM_UPDATED`, `KITCHEN_READY_TO_SERVE`.
+- **Salida individual (`AS_READY`)**: al preparar N, se liberan N.
+- **Salida coordinada (`COORDINATED`)**: preparar no libera. La entrega conjunta espera **toda la comanda** (todas las estaciones de ese `order_id`), no otros envíos posteriores de la mesa.
+- Modalidad y `service_course` se **congelan al enviar** a cocina. Cambiar la atención no altera ítems ya enviados.
+- La modalidad efectiva de cada comanda sale de `orders.service_mode` (o, si el borrador sigue en `null`, de la sesión) y se copia a `order_item.service_mode` en el `send`. El default de mesa no se modifica.
+- Tanda = `order_id` de la comanda enviada. Cuentas de cobro no agrupan cocina.
+- Borradores (`DRAFT`) no aparecen en preparación.
 
----
+Estados internos (la UI muestra etiquetas en español, no códigos):
 
-## Ítem canónico
+`PENDING` → `IN_PREPARATION` → `WAITING_COORDINATION` (coordinado completo) → `READY_TO_SERVE` → `SERVED`
 
-```json
-{
-  "id": "itm-001",
-  "order_id": "ord-1025",
-  "order_number": "1025",
-  "table_id": "tbl-12",
-  "table_name": "M-12",
-  "table_session_id": "ses-12",
-  "account_id": "acc-12",
-  "account_label": "Cuenta General",
-  "waiter_name": "Juan Pérez",
-  "diner_count": 4,
-  "product": { "id": "prod-01", "name": "Lomo Saltado" },
-  "quantity": 1,
-  "kitchen_area": {
-    "id": "area-hot",
-    "name": "Cocina Caliente",
-    "slug": "cocina-caliente",
-    "color": "red"
-  },
-  "service_course": "MAIN",
-  "service_mode": "COORDINATED",
-  "status": "IN_PREPARATION",
-  "preparation_time_minutes": 15,
-  "warning_percent": 70,
-  "delay_percent": 100,
-  "sent_at": "2026-09-16T20:10:00-05:00",
-  "preparation_started_at": "2026-09-16T20:13:00-05:00",
-  "ready_at": null,
-  "ready_to_serve_at": null,
-  "served_at": null,
-  "cancelled_at": null,
-  "rejected_at": null,
-  "modifiers": ["Término 3/4"],
-  "allergens": ["Soya"],
-  "removed_ingredients": ["Cebolla"],
-  "notes": null,
-  "cancellation_reason_name": null,
-  "rejection_reason_name": null
-}
-```
+`READY` queda como legado. Mapeo: `READY`/`WAITING_COORDINATION` = preparación completa pendiente de liberar.
 
-`service_course`: `STARTER` | `MAIN` | `DESSERT` | `DRINK` | `OTHER`  
-`service_mode`: `AS_READY` | `COORDINATED`
+## Endpoints
 
-El timer de preparación empieza en `preparation_started_at`, no en `sent_at`.
+| Método | Ruta | Notas |
+| --- | --- | --- |
+| GET | `/kitchen/board` | Preparación. Query `area_id`. |
+| GET | `/kitchen/pass` | `tables` y `completed` (mesa → comanda), más `to_coordinate`, `ready_to_serve`, `served` paginado. |
+| GET | `/kitchen/events` | `after_id`. |
+| GET | `/kitchen/coordination` | Alias de grupos coordinados. |
+| GET | `/kitchen/dispatch` | Alias de listos para entregar. |
+| POST | `/kitchen/items/{id}/start` | body opcional: `quantity`, `version`, `idempotency_key` |
+| POST | `/kitchen/items/{id}/ready` | incrementa `prepared_qty`; AS_READY libera |
+| POST | `/kitchen/items/{id}/release` | incrementa `released_qty` |
+| POST | `/kitchen/groups/release` | `table_session_id`, `order_id`, `service_course`, `partial`, `reason_id` |
+| POST | `/kitchen/items/{id}/serve` | incrementa `served_qty` |
+| POST | `/kitchen/dispatch/serve` | `ids` o `items[{id,quantity}]`. Solo `AS_READY`. |
+| POST | `/kitchen/orders/{id}/serve` | Entrega conjunta: libera y sirve toda la comanda en una transacción. |
+| POST | `/order-items/{id}/serve` | misma regla, permiso `comandas.modificar` |
+| PATCH | `/tables/{table}/service-mode` | solo atención vigente, no ítems enviados |
+| PATCH | `/table-sessions/{session}/service-mode` | igual |
 
----
+Configuración: `default_service_mode`, `allow_change_service_mode_on_open` en `GET/PUT /settings/general`.
 
-## GET `/api/kitchen/board`
-
-Query opcional: `area_id`.
-
-Permiso: `kds.ver`
-
-```json
-{
-  "success": true,
-  "data": {
-    "shift_label": "Turno de Almuerzo Activo",
-    "areas": [
-      { "id": "area-hot", "name": "Cocina Caliente", "slug": "cocina-caliente", "color": "red" }
-    ],
-    "metrics": { "pending": 8, "preparing": 5, "ready": 3, "delayed": 2 },
-    "items": []
-  }
-}
-```
-
-## POST `/api/kitchen/items/{id}/start`
-
-`PENDING` → `IN_PREPARATION`. Set `preparation_started_at`. Permiso: `kds.gestionar`.
-
-## POST `/api/kitchen/items/{id}/ready`
-
-`IN_PREPARATION` → `READY`, luego evalúa `service_mode`.
-Si el grupo coordinado queda completo, promover a `READY_TO_SERVE` y emitir
-`KITCHEN_READY_TO_SERVE` `{ table_name, course, count }`.
-
-## POST `/api/kitchen/items/{id}/release`
-
-`READY` | `WAITING_COORDINATION` → `READY_TO_SERVE`.
-
-## POST `/api/kitchen/groups/release`
-
-```json
-{
-  "table_session_id": "ses-12",
-  "account_id": "acc-12",
-  "service_course": "MAIN"
-}
-```
-
-Respuesta: array de ítems actualizados.
-
-## POST `/api/kitchen/items/{id}/serve`
-
-`READY_TO_SERVE` → `SERVED`. Set `served_at`.
-
-## POST `/api/kitchen/dispatch/serve`
-
-```json
-{ "ids": ["itm-001", "itm-002"] }
-```
-
-## POST `/api/kitchen/items/{id}/cancel`
-
-```json
-{ "reason_id": "rsn-01", "note": "El comensal se retiró" }
-```
-
-`PENDING` y `IN_PREPARATION` (con advertencia de merma en UI). Estados posteriores: 409.
-
-## POST `/api/kitchen/items/{id}/reject`
-
-Mismo body. No mezclar con `CANCELLED`. Incidencia de cocina.
-
-## GET `/api/kitchen/coordination`
-
-Query opcional: `course`.
-
-Puede devolver `{ "groups": [...] }` o `{ "items": [...] }` (el front agrupa).
-
-## GET `/api/kitchen/dispatch`
-
-Solo `READY_TO_SERVE`, agrupable por mesa + course.
-
-## GET `/api/kitchen/items/{id}/history`
-
-```json
-{
-  "item": {},
-  "events": [
-    { "key": "sent", "label": "Pedido recibido", "at": "2026-09-16T20:10:00-05:00" }
-  ],
-  "durations": [
-    { "key": "waitKitchen", "label": "Espera cocina", "ms": 180000 }
-  ]
-}
-```
-
-Si no hay `events`, el front los deriva del ítem.
-
-## PATCH `/api/tables/{sessionId}/service-mode`
-
-```json
-{ "service_mode": "AS_READY" }
-```
-
-Permiso: `mesas.sesion`. Actualiza la sesión y los ítems activos de esa sesión.
-
----
-
-## Configuración que Laravel debe persistir
-
-- Áreas: código/slug, nombre, descripción, color, icono, orden, activo, tiempos.
-- Plato: `kitchen_area_id`, `time_minutes`, `service_course`.
-- General: `default_service_mode`, `allow_change_service_mode_on_open`,
-  `semaphore_warning_percent`, `semaphore_delay_percent`,
-  `coordination_tolerance_minutes`.
-- Motivos de cancelación/rechazo desde `/settings/reasons` (no hardcode).
-- `OpenTable`: persistir `service_mode` en `table_sessions`.
+Migración: `2026_09_19_120000_add_kitchen_flow_quantities.php`.

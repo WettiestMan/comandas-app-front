@@ -1,35 +1,64 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { env } from '@/config/env'
 import { queryKeys } from '@/constants/queryKeys'
-import { websocketClient } from '@/services/websocket/websocketClient'
-import { WEBSOCKET_EVENTS } from '@/services/websocket/websocketEvents'
+import { kitchenService } from '@/modules/kitchen/services/kitchen.service'
+
+const POLL_MS = 3_000
+const FALLBACK_MS = 8_000
 
 /**
- * Single KDS realtime subscription. Does not open extra sockets per card.
- * Connects only when Laravel mocks are off.
+ * Polls authenticated kitchen events. Reverb/Pusher is not installed;
+ * GET /kitchen/events is the realtime channel, with query refetch as backup.
  */
-export function useKitchenRealtime(enabled: boolean): void {
+export function useKitchenRealtime(enabled: boolean): { stale: boolean } {
   const queryClient = useQueryClient()
+  const [stale, setStale] = useState(false)
+  const afterId = useRef(0)
+  const seen = useRef(new Set<number>())
 
   useEffect(() => {
     if (!enabled || env.kitchenUseMocks) {
       return
     }
 
-    websocketClient.connect()
-    const unsubscribeItem = websocketClient.on(WEBSOCKET_EVENTS.KITCHEN_ITEM_UPDATED, () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.kitchen.board })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.kitchen.coordination })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.kitchen.dispatch })
-    })
-    const unsubscribeReady = websocketClient.on(WEBSOCKET_EVENTS.KITCHEN_READY_TO_SERVE, () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.kitchen.dispatch })
-    })
+    let cancelled = false
+    let timer: number | undefined
+    let failed = false
 
+    const tick = async () => {
+      try {
+        const payload = await kitchenService.getEvents(afterId.current)
+        if (cancelled) return
+        afterId.current = Math.max(afterId.current, payload.lastId)
+        failed = false
+        setStale(false)
+        let changed = false
+        for (const event of payload.events) {
+          if (seen.current.has(event.id)) continue
+          seen.current.add(event.id)
+          changed = true
+        }
+        if (changed) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.kitchen.board })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.kitchen.pass })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.tables.all })
+        }
+      } catch {
+        failed = true
+        if (!cancelled) setStale(true)
+      }
+      if (!cancelled) {
+        timer = window.setTimeout(() => void tick(), failed ? FALLBACK_MS : POLL_MS)
+      }
+    }
+
+    void tick()
     return () => {
-      unsubscribeItem()
-      unsubscribeReady()
+      cancelled = true
+      if (timer) window.clearTimeout(timer)
     }
   }, [enabled, queryClient])
+
+  return { stale }
 }

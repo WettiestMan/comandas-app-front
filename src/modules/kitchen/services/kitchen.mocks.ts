@@ -3,12 +3,15 @@ import type {
   KitchenBoard,
   KitchenItem,
   KitchenItemHistory,
+  KitchenPassBoard,
   KitchenReasonPayload,
   ServiceCourse,
   ServiceMode,
 } from '@/modules/kitchen/types/kitchen.types'
 import { COURSE_LABELS } from '@/modules/kitchen/constants/kitchen.constants'
 import { buildCoordinationGroups, buildDispatchGroups, isGroupComplete, promoteGroup } from '@/modules/kitchen/utils/coordination'
+import { countKitchenUnits, deriveKitchenQuantities } from '@/modules/kitchen/utils/kitchenQuantities'
+import { buildPassTables } from '@/modules/kitchen/utils/passGrouping'
 import { countMetrics } from '@/modules/kitchen/utils/kitchenStatus'
 import { buildItemHistory } from '@/modules/kitchen/utils/kitchenHistory'
 
@@ -39,6 +42,27 @@ const AREAS = {
 } as const
 
 function baseItem(partial: Partial<KitchenItem> & Pick<KitchenItem, 'id' | 'product' | 'kitchenArea' | 'serviceCourse' | 'status'>): KitchenItem {
+  const quantity = partial.quantity ?? 1
+  const status = partial.status
+  const preparedQty =
+    partial.preparedQty ??
+    (['READY', 'WAITING_COORDINATION', 'READY_TO_SERVE', 'SERVED'].includes(status) ? quantity : 0)
+  const releasedQty =
+    partial.releasedQty ?? (status === 'READY_TO_SERVE' || status === 'SERVED' ? quantity : 0)
+  const servedQty = partial.servedQty ?? (status === 'SERVED' ? quantity : 0)
+  const startedQty =
+    partial.startedQty ??
+    (partial.preparationStartedAt || ['IN_PREPARATION', 'READY', 'WAITING_COORDINATION', 'READY_TO_SERVE', 'SERVED'].includes(status)
+      ? quantity
+      : 0)
+  const quantities = deriveKitchenQuantities({
+    quantity,
+    startedQty,
+    preparedQty,
+    releasedQty,
+    servedQty,
+    preparationStartedAt: partial.preparationStartedAt ?? null,
+  })
   return {
     orderId: 'ord-1025',
     orderNumber: '1025',
@@ -49,8 +73,11 @@ function baseItem(partial: Partial<KitchenItem> & Pick<KitchenItem, 'id' | 'prod
     accountLabel: 'Cuenta General',
     waiterName: 'Juan Pérez',
     dinerCount: 4,
-    quantity: 1,
+    kitchenVersion: 0,
+    batchId: partial.orderId ?? 'ord-1025',
+    batchLabel: `Tanda #${partial.orderNumber ?? '1025'}`,
     serviceMode: 'COORDINATED',
+    statusLabel: status,
     preparationTimeMinutes: 15,
     warningPercent: 70,
     delayPercent: 100,
@@ -67,7 +94,13 @@ function baseItem(partial: Partial<KitchenItem> & Pick<KitchenItem, 'id' | 'prod
     notes: null,
     cancellationReasonName: null,
     rejectionReasonName: null,
+    servedByName: null,
     ...partial,
+    quantity,
+    preparedQty,
+    releasedQty,
+    servedQty,
+    ...quantities,
   }
 }
 
@@ -165,6 +198,29 @@ function seedItems(): KitchenItem[] {
       sentAt: isoMinutesAgo(12),
       preparationStartedAt: isoMinutesAgo(8),
       modifiers: ['Término 3/4'],
+    }),
+    baseItem({
+      id: 'kit-anticucho-08',
+      orderId: 'ord-1021',
+      orderNumber: '1021',
+      tableId: 'tbl-8',
+      tableName: 'M-08',
+      tableSessionId: 'ses-08',
+      accountId: 'acc-08',
+      waiterName: 'Ana López',
+      dinerCount: 2,
+      product: { id: 'dish-anticuchos', name: 'Anticuchos de Corazón' },
+      kitchenArea: AREAS.hot,
+      serviceCourse: 'MAIN',
+      serviceMode: 'AS_READY',
+      status: 'SERVED',
+      preparationTimeMinutes: 12,
+      sentAt: isoMinutesAgo(12),
+      preparationStartedAt: isoMinutesAgo(11),
+      readyAt: isoMinutesAgo(7),
+      readyToServeAt: isoMinutesAgo(7),
+      servedAt: isoMinutesAgo(5),
+      servedByName: 'Ana López',
     }),
     baseItem({
       id: 'kit-pending',
@@ -317,7 +373,7 @@ function board(areaId?: string): KitchenBoard {
   return {
     items: clone(active),
     areas: clone(Object.values(AREAS)),
-    metrics: countMetrics(active, Date.now()),
+    metrics: { ...countMetrics(active, Date.now()), ...countKitchenUnits(active) },
     shiftLabel: 'Turno de Almuerzo Activo',
   }
 }
@@ -338,15 +394,28 @@ function pushReadyToast(items: KitchenItem[]): void {
 
 function applyReady(item: KitchenItem): KitchenItem {
   const now = isoNow()
-  item.status = 'READY'
-  item.readyAt = now
+  Object.assign(item, deriveKitchenQuantities(item))
+  if (item.serviceMode === 'AS_READY' && item.preparedQty > item.releasedQty) {
+    item.releasedQty = item.preparedQty
+    item.readyToServeAt = item.readyToServeAt ?? now
+    Object.assign(item, deriveKitchenQuantities(item))
+    pushReadyToast([item])
+  }
+
+  if (item.preparingQty > 0 || item.pendingQty > 0) {
+    item.status = 'IN_PREPARATION'
+    item.statusLabel = 'En preparación'
+    return item
+  }
 
   if (item.serviceMode === 'AS_READY') {
     item.status = 'READY_TO_SERVE'
-    item.readyToServeAt = now
-    pushReadyToast([item])
+    item.statusLabel = 'Listo para entregar'
     return item
   }
+
+  item.status = 'WAITING_COORDINATION'
+  item.statusLabel = 'Preparación completa · Pendiente de liberar'
 
   const projected = db.items.map((row) => (row.id === item.id ? item : row))
   if (isGroupComplete(projected, item)) {
@@ -354,7 +423,7 @@ function applyReady(item: KitchenItem): KitchenItem {
     const group = db.items.filter(
       (row) =>
         row.tableSessionId === item.tableSessionId &&
-        row.accountId === item.accountId &&
+        row.orderId === item.orderId &&
         row.serviceCourse === item.serviceCourse &&
         row.status === 'READY_TO_SERVE' &&
         row.readyToServeAt === now,
@@ -388,23 +457,53 @@ export const kitchenMockRepository = {
     return buildDispatchGroups(db.items)
   },
 
-  async startPreparation(id: string): Promise<KitchenItem> {
+  async getPassBoard(_page = 1): Promise<KitchenPassBoard> {
+    await wait()
+    return {
+      tables: buildPassTables(db.items, 'active'),
+      completed: buildPassTables(db.items, 'completed'),
+      toCoordinate: buildCoordinationGroups(db.items),
+      readyToServe: buildDispatchGroups(db.items),
+      served: { data: db.items.filter((item) => item.servedQty > 0), meta: { page: 1, perPage: 20, total: 0 } },
+    }
+  },
+
+  async startPreparation(id: string, quantity?: number): Promise<KitchenItem> {
     await wait()
     const item = requireItem(id)
-    if (item.status !== 'PENDING') {
-      throw new AppOperationError('Solo se puede iniciar un plato pendiente.', 409)
+    const available = item.pendingQty
+    if (available < 1) {
+      throw new AppOperationError('No hay unidades pendientes de iniciar.', 409)
     }
+    const qty = quantity ?? available
+    if (qty < 1 || qty > available) {
+      throw new AppOperationError('La cantidad a iniciar no está disponible.', 409)
+    }
+    const opening = item.startedQty <= item.preparedQty
+    item.startedQty += qty
+    if (opening || !item.preparationStartedAt) {
+      item.preparationStartedAt = isoNow()
+    }
+    Object.assign(item, deriveKitchenQuantities(item))
     item.status = 'IN_PREPARATION'
-    item.preparationStartedAt = isoNow()
+    item.statusLabel = 'En preparación'
     return clone(item)
   },
 
-  async markReady(id: string): Promise<KitchenItem> {
+  async markReady(id: string, quantity?: number): Promise<KitchenItem> {
     await wait()
     const item = requireItem(id)
-    if (item.status !== 'IN_PREPARATION') {
-      throw new AppOperationError('Solo se puede marcar listo un plato en preparación.', 409)
+    const available = item.preparingQty
+    if (available < 1) {
+      throw new AppOperationError('Inicia la preparación antes de marcar el producto como preparado.', 409)
     }
+    const qty = quantity ?? available
+    if (qty < 1 || qty > available) {
+      throw new AppOperationError('La cantidad a preparar no está disponible.', 409)
+    }
+    item.preparedQty += qty
+    item.readyAt = isoNow()
+    Object.assign(item, deriveKitchenQuantities(item))
     return clone(applyReady(item))
   },
 
@@ -441,14 +540,23 @@ export const kitchenMockRepository = {
     return clone(updated)
   },
 
-  async serveItem(id: string): Promise<KitchenItem> {
+  async serveItem(id: string, quantity?: number): Promise<KitchenItem> {
     await wait()
     const item = requireItem(id)
-    if (item.status !== 'READY_TO_SERVE') {
-      throw new AppOperationError('El plato aún no está listo para servir.', 409)
+    const available = item.toServeQty > 0 ? item.toServeQty : item.status === 'READY_TO_SERVE' ? item.quantity - item.servedQty : 0
+    if (available < 1) {
+      throw new AppOperationError('No hay unidades liberadas pendientes de entregar.', 409)
     }
-    item.status = 'SERVED'
-    item.servedAt = isoNow()
+    const qty = quantity ?? available
+    if (qty < 1 || qty > available) {
+      throw new AppOperationError('La cantidad a entregar no está disponible.', 409)
+    }
+    item.servedQty += qty
+    item.servedAt = item.servedAt ?? isoNow()
+    Object.assign(item, deriveKitchenQuantities(item))
+    if (item.servedQty >= item.quantity) {
+      item.status = 'SERVED'
+    }
     return clone(item)
   },
 
@@ -456,6 +564,25 @@ export const kitchenMockRepository = {
     const served: KitchenItem[] = []
     for (const id of ids) {
       served.push(await kitchenMockRepository.serveItem(id))
+    }
+    return served
+  },
+
+  async serveOrder(orderId: string): Promise<KitchenItem[]> {
+    await wait()
+    const items = db.items.filter((item) => item.orderId === orderId && item.status !== 'CANCELLED' && item.status !== 'REJECTED')
+    if (items.some((item) => item.toPrepareQty > 0)) {
+      throw new AppOperationError('Todavía faltan unidades por preparar en esta comanda.', 409)
+    }
+    if (items.some((item) => item.serviceMode === 'AS_READY')) {
+      throw new AppOperationError('Esta comanda es de entrega individual.', 409)
+    }
+    const served: KitchenItem[] = []
+    for (const item of items) {
+      item.releasedQty = item.preparedQty
+      Object.assign(item, deriveKitchenQuantities(item))
+      item.status = 'READY_TO_SERVE'
+      served.push(await kitchenMockRepository.serveItem(item.id))
     }
     return served
   },

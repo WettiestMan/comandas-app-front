@@ -10,6 +10,8 @@ import type {
   Order,
   OrderItem,
   ProductCatalog,
+  SendOrderPayload,
+  UpdateDraftPayload,
   UpdateOrderItemPayload,
 } from '@/modules/tables/types'
 
@@ -88,10 +90,21 @@ export const ordersService = {
   removeItem: (itemId: string): Promise<void> =>
     env.useMocks ? tablesMockRepository.removeItem(itemId) : sendDelete(`${API_ENDPOINTS.orderItems}/${itemId}`),
 
-  send: async (orderId: string): Promise<Order> =>
+  updateDraft: async (orderId: string, payload: UpdateDraftPayload): Promise<Order> =>
     env.useMocks
-      ? tablesMockRepository.sendOrder(orderId)
-      : mapOrder(await sendJson('post', `${API_ENDPOINTS.orders}/${orderId}/send`)),
+      ? tablesMockRepository.updateDraft(orderId, payload)
+      : mapOrder(await sendJson('patch', `${API_ENDPOINTS.orders}/${orderId}`, { service_mode: payload.serviceMode })),
+
+  send: async (orderId: string, payload?: SendOrderPayload): Promise<Order> =>
+    env.useMocks
+      ? tablesMockRepository.sendOrder(orderId, payload)
+      : mapOrder(
+          await sendJson(
+            'post',
+            `${API_ENDPOINTS.orders}/${orderId}/send`,
+            payload?.serviceMode ? { service_mode: payload.serviceMode } : {},
+          ),
+        ),
 
   cancelItem: async (payload: CancelOrderItemPayload): Promise<OrderItem> =>
     env.useMocks
@@ -103,8 +116,8 @@ export const ordersService = {
           }),
         ),
 
-  markItemServed: async (itemId: string): Promise<OrderItem> =>
+  markItemServed: async (itemId: string, quantity?: number): Promise<OrderItem> =>
     env.useMocks
       ? tablesMockRepository.markItemServed(itemId)
-      : mapOrderItem(await sendJson('post', `${API_ENDPOINTS.orderItems}/${itemId}/serve`)),
+      : mapOrderItem(await sendJson('post', `${API_ENDPOINTS.orderItems}/${itemId}/serve`, quantity ? { quantity } : undefined)),
 }

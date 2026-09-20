@@ -23,6 +23,8 @@ export const queryKeys = {
     area: (areaId: string) => ['kitchen', 'board', areaId] as const,
     coordination: ['kitchen', 'coordination'] as const,
     coordinationCourse: (course: string) => ['kitchen', 'coordination', course] as const,
+    pass: ['kitchen', 'pass'] as const,
+    events: ['kitchen', 'events'] as const,
     dispatch: ['kitchen', 'dispatch'] as const,
     history: (id: string) => ['kitchen', 'history', id] as const,
   },

@@ -16,6 +16,8 @@ export const API_ENDPOINTS = {
   catalog: '/catalog/products',
   kitchen: '/kitchen',
   kitchenBoard: '/kitchen/board',
+  kitchenPass: '/kitchen/pass',
+  kitchenEvents: '/kitchen/events',
   kitchenCoordination: '/kitchen/coordination',
   kitchenDispatch: '/kitchen/dispatch',
   kitchenItems: '/kitchen/items',

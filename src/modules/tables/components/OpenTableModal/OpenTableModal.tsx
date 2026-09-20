@@ -103,7 +103,8 @@ export function OpenTableModal({
           {(Object.keys(SERVICE_MODE_LABELS) as ServiceMode[]).map((mode) => (
             <label key={mode}>
               <input type="radio" value={mode} checked={form.watch('serviceMode') === mode} onChange={() => form.setValue('serviceMode', mode)} />
-              {mode === 'AS_READY' ? 'Servir platos al estar listos' : 'Coordinar platos por tiempo'}
+              {mode === 'AS_READY' ? 'Salida individual' : 'Salida coordinada'}
+              <small> {mode === 'AS_READY' ? 'Cada cantidad preparada se puede entregar.' : 'Se libera el grupo (entrada, fondo, postre o bebida) cuando corresponda.'}</small>
             </label>
           ))}
         </fieldset>

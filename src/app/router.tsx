@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router-dom'
+import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AuthGuard } from '@/app/guards/AuthGuard'
 import { PermissionGuard } from '@/app/guards/PermissionGuard'
 import { RoleGuard } from '@/app/guards/RoleGuard'
@@ -21,8 +21,7 @@ const loadTableSplitPage = () => import('@/modules/tables/pages/TableSplitPage')
 const loadTablePaymentPage = () => import('@/modules/tables/pages/TablePaymentPage')
 const loadOrdersPage = () => import('@/modules/orders/pages/OrdersPage')
 const loadKitchenPage = () => import('@/modules/kitchen/pages/KitchenPage')
-const loadKitchenCoordinationPage = () => import('@/modules/kitchen/pages/KitchenCoordinationPage')
-const loadKitchenDispatchPage = () => import('@/modules/kitchen/pages/KitchenDispatchPage')
+const loadKitchenHandoffPage = () => import('@/modules/kitchen/pages/KitchenHandoffPage')
 const loadInventoryPage = () => import('@/modules/inventory/pages/InventoryPage')
 const loadProductsPage = () => import('@/modules/products/pages/ProductsPage')
 const loadRecipesPage = () => import('@/modules/recipes/pages/RecipesPage')
@@ -163,18 +162,19 @@ export const router = createBrowserRouter([
                 },
               },
               {
-                path: ROUTES.kitchenCoordination,
+                path: ROUTES.kitchenPass,
                 lazy: async () => {
-                  const module = await loadKitchenCoordinationPage()
-                  return { Component: module.KitchenCoordinationPage }
+                  const module = await loadKitchenHandoffPage()
+                  return { Component: module.KitchenHandoffPage }
                 },
               },
               {
+                path: ROUTES.kitchenCoordination,
+                element: <Navigate to={ROUTES.kitchenPass} replace />,
+              },
+              {
                 path: ROUTES.kitchenDispatch,
-                lazy: async () => {
-                  const module = await loadKitchenDispatchPage()
-                  return { Component: module.KitchenDispatchPage }
-                },
+                element: <Navigate to={ROUTES.kitchenPass} replace />,
               },
             ],
           },

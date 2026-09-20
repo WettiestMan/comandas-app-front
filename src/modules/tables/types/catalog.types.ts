@@ -16,6 +16,7 @@ export interface ProductModifierGroup {
   dishModifierName: string
   selection: 'single' | 'multiple'
   required: boolean
+  maxSelect: number | null
   options: ProductModifierOption[]
 }
 

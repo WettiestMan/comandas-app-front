@@ -1,14 +1,11 @@
 import { Badge, Button, Can } from '@/design-system'
-import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PERMISSIONS } from '@/constants/permissions'
 import { ROUTES } from '@/constants/routes'
 import { SERVICE_MODE_LABELS } from '@/modules/kitchen/constants/kitchen.constants'
 import type { ServiceMode } from '@/modules/kitchen/types/kitchen.types'
-import { useElapsedTime } from '@/modules/tables/hooks/useElapsedTime'
 import type { Table, TableSession } from '@/modules/tables/types'
-import { formatTime } from '@/utils/formatTime'
 import type { ReactNode } from 'react'
 
 interface TableServiceHeaderProps {
@@ -18,30 +15,39 @@ interface TableServiceHeaderProps {
   onServiceModeChange?: (mode: ServiceMode) => void
 }
 
+function tableTitle(code: string): string {
+  return /^mesa\b/i.test(code.trim()) ? code : `Mesa ${code}`
+}
+
 export function TableServiceHeader({ table, session, actions, onServiceModeChange }: TableServiceHeaderProps) {
   const navigate = useNavigate()
-  const elapsed = useElapsedTime(session?.openedAt ?? table.occupiedSince)
   const [editing, setEditing] = useState(false)
+  const statusLabel = session
+    ? 'Atención abierta'
+    : table.status === 'AVAILABLE'
+      ? 'Libre'
+      : table.status === 'PAYMENT_PENDING'
+        ? 'Pendiente de pago'
+        : table.status === 'OUT_OF_SERVICE'
+          ? 'Fuera de servicio'
+          : 'Ocupada'
 
   return (
     <header className="tables-service__header">
-      <div>
+      <div className="tables-service__intro">
         <button type="button" className="tables-link-back" onClick={() => void navigate(ROUTES.tables)}>
-          <ArrowLeft size={16} aria-hidden /> Salón
+          Mesas / Atención
         </button>
         <div className="tables-service__identity">
-          <h1 className="tables-service__title">{table.code}</h1>
-          <Badge variant={table.status === 'PAYMENT_PENDING' ? 'info' : 'warning'}>
-            {session ? 'Abierta' : table.status === 'AVAILABLE' ? 'Libre' : 'Fuera de servicio'}
-          </Badge>
+          <h1 className="tables-service__title">{tableTitle(table.code)}</h1>
         </div>
         {session ? (
-          <div className="tables-service__meta">
-            <span>{session.dinerCount} comensales</span>
+          <p className="tables-service__meta">
+            <span>
+              {session.dinerCount} persona{session.dinerCount === 1 ? '' : 's'}
+            </span>
             <span>Mesero: {session.waiterName}</span>
-            <span>Apertura: {formatTime(session.openedAt)}</span>
-            <span>Tiempo: {elapsed}</span>
-            <span>Servicio: {SERVICE_MODE_LABELS[session.serviceMode] ?? 'Servicio coordinado'}</span>
+            <span>Servicio: {SERVICE_MODE_LABELS[session.serviceMode] ?? 'Salida coordinada'}</span>
             {onServiceModeChange ? (
               <Can permission={PERMISSIONS.MESAS_SESION}>
                 {editing ? (
@@ -67,10 +73,15 @@ export function TableServiceHeader({ table, session, actions, onServiceModeChang
                 )}
               </Can>
             ) : null}
-          </div>
+          </p>
         ) : null}
       </div>
-      {actions ? <div className="tables-service__actions">{actions}</div> : null}
+      <div className="tables-service__aside">
+        <Badge variant={session ? 'info' : table.status === 'PAYMENT_PENDING' ? 'info' : 'warning'}>
+          {statusLabel}
+        </Badge>
+        {actions ? <div className="tables-service__actions">{actions}</div> : null}
+      </div>
     </header>
   )
 }

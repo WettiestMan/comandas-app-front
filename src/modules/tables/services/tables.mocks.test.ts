@@ -109,4 +109,113 @@ describe('tables operational mock', () => {
   },
   20_000,
 )
+
+  it('moves part of a line to a new account and recalculates both summaries', async () => {
+    const tables = await tablesMockRepository.listTables()
+    const free = tables.find((table) => table.status === 'AVAILABLE')
+    expect(free).toBeTruthy()
+    if (!free) throw new Error('expected a free table')
+
+    const opened = await tablesMockRepository.openTable({
+      tableId: free.id,
+      dinerCount: 2,
+      waiterId: 'waiter-1',
+      waiterName: 'Juan Pérez',
+      notes: '',
+      serviceMode: 'AS_READY',
+    })
+    const session = opened.session
+    expect(session).toBeTruthy()
+    if (!session) throw new Error('expected session')
+    const general = opened.accounts.find((account) => account.isGeneral)
+    expect(general).toBeTruthy()
+    if (!general) throw new Error('expected general account')
+
+    const extra = await tablesMockRepository.createAccount({
+      sessionId: session.id,
+      name: 'Cuenta 2',
+      dinerCount: 1,
+    })
+    const draft = await tablesMockRepository.getOrCreateDraft(session.id)
+    const catalog = await tablesMockRepository.getCatalog()
+    const drink = catalog.products.find((product) => product.modifierGroupIds.length === 0)
+    expect(drink).toBeTruthy()
+    if (!drink) throw new Error('expected a simple product')
+
+    await tablesMockRepository.addItem({
+      orderId: draft.id,
+      accountId: general.id,
+      productId: drink.id,
+      quantity: 2,
+      modifiers: [],
+      removedIngredients: [],
+      allergenIds: [],
+    })
+    await tablesMockRepository.sendOrder(draft.id)
+    await tablesMockRepository.moveItem(
+      (await tablesMockRepository.getService(free.id)).orders[0]?.items[0]?.id as string,
+      extra.id,
+      1,
+    )
+
+    const after = await tablesMockRepository.getService(free.id)
+    const source = after.accounts.find((account) => account.id === general.id)
+    const target = after.accounts.find((account) => account.id === extra.id)
+    expect(target?.pendingBalance).toBeGreaterThan(0)
+    expect(source?.pendingBalance).toBeGreaterThan(0)
+    expect(target?.pendingBalance).toBe(source?.pendingBalance)
+    expect(after.allocations.filter((row) => row.accountId === extra.id).reduce((sum, row) => sum + row.quantity, 0)).toBe(1)
+  })
+
+  it('freezes an individual delivery mode on the sent command without changing the table default', async () => {
+    const tables = await tablesMockRepository.listTables()
+    const free = tables.find((table) => table.status === 'AVAILABLE')
+    expect(free).toBeTruthy()
+    if (!free) {
+      throw new Error('expected a free table')
+    }
+
+    const opened = await tablesMockRepository.openTable({
+      tableId: free.id,
+      dinerCount: 2,
+      waiterId: 'waiter-1',
+      waiterName: 'Juan Pérez',
+      serviceMode: 'COORDINATED',
+    })
+    const session = opened.session
+    const account = opened.accounts.find((item) => item.isGeneral)
+    expect(session && account).toBeTruthy()
+    if (!session || !account) {
+      throw new Error('expected session')
+    }
+
+    const catalog = await tablesMockRepository.getCatalog()
+    const drink = catalog.products.find((product) => product.modifierGroupIds.length === 0)
+    expect(drink).toBeTruthy()
+    if (!drink) {
+      throw new Error('expected a simple product')
+    }
+
+    const draft = await tablesMockRepository.getOrCreateDraft(session.id)
+    expect(draft.serviceMode).toBeNull()
+    await tablesMockRepository.addItem({
+      orderId: draft.id,
+      accountId: account.id,
+      productId: drink.id,
+      quantity: 1,
+      modifiers: [],
+      removedIngredients: [],
+      allergenIds: [],
+    })
+    await tablesMockRepository.updateDraft(draft.id, { serviceMode: 'AS_READY' })
+    const sent = await tablesMockRepository.sendOrder(draft.id)
+    expect(sent.serviceMode).toBe('AS_READY')
+    expect(sent.items[0]?.serviceMode).toBe('AS_READY')
+
+    const afterSend = await tablesMockRepository.getService(free.id)
+    expect(afterSend.session?.serviceMode).toBe('COORDINATED')
+    const nextDraft = await tablesMockRepository.getOrCreateDraft(session.id)
+    expect(nextDraft.id).not.toBe(draft.id)
+    expect(nextDraft.serviceMode).toBeNull()
+  })
 })

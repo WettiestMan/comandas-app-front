@@ -29,6 +29,9 @@ export type {
   OrderItemModifier,
   OrderItemStatus,
   OrderLifecycleStatus,
+  OrderServiceMode,
+  SendOrderPayload,
+  UpdateDraftPayload,
   UpdateOrderItemPayload,
 } from './orders.types'
 export { ORDER_ITEM_STATUSES, ORDER_LIFECYCLE_STATUSES } from './orders.types'

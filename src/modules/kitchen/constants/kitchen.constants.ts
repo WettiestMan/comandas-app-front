@@ -18,12 +18,12 @@ export const SERVICE_COURSES = ['STARTER', 'MAIN', 'DESSERT', 'DRINK', 'OTHER'] 
 export const SERVICE_MODES = ['AS_READY', 'COORDINATED'] as const
 
 export const KITCHEN_STATUS_LABELS: Record<KitchenItemStatus, string> = {
-  PENDING: 'Pendiente',
+  PENDING: 'Pendiente de preparar',
   IN_PREPARATION: 'En preparación',
-  READY: 'Listo',
-  WAITING_COORDINATION: 'Esperando coordinación',
-  READY_TO_SERVE: 'Listo para servir',
-  SERVED: 'Servido',
+  READY: 'Preparación completa · Pendiente de liberar',
+  WAITING_COORDINATION: 'Preparación completa · Pendiente de liberar',
+  READY_TO_SERVE: 'Listo para entregar',
+  SERVED: 'Entregado',
   CANCELLED: 'Cancelado',
   REJECTED: 'Rechazado',
 }
@@ -48,8 +48,18 @@ export const COURSE_LABELS: Record<ServiceCourse, string> = {
 }
 
 export const SERVICE_MODE_LABELS: Record<ServiceMode, string> = {
-  AS_READY: 'Servir al estar listo',
-  COORDINATED: 'Servicio coordinado',
+  AS_READY: 'Salida individual',
+  COORDINATED: 'Salida coordinada',
+}
+
+export const PASS_MODE_LABELS: Record<ServiceMode, string> = {
+  AS_READY: 'Entrega individual',
+  COORDINATED: 'Entrega conjunta',
+}
+
+export const SERVICE_MODE_HELP: Record<ServiceMode, string> = {
+  AS_READY: 'Cada cantidad preparada queda disponible para entregar.',
+  COORDINATED: 'Las cantidades preparadas esperan liberación del grupo (entrada, fondo, postre o bebida).',
 }
 
 export const SEMAPHORE_LABELS: Record<SemaphoreTone, string> = {

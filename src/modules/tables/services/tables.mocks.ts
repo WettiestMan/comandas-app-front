@@ -7,6 +7,7 @@ import {
   DISH_MODIFIER_TO_GROUP,
   PRODUCT_IMAGES,
   SEED_WAITERS,
+  isIngredientRestrictionGroup,
 } from '@/modules/tables/constants/catalog'
 import { GENERAL_ACCOUNT_NAME } from '@/modules/tables/constants/labels'
 import type { FloorTable } from '@/modules/settings/types/settings.types'
@@ -23,6 +24,7 @@ import type {
   OpenTablePayload,
   Order,
   OrderItem,
+  OrderItemModifier,
   Payment,
   PaymentMethodRef,
   PreBill,
@@ -33,9 +35,12 @@ import type {
   Table,
   TableServiceSnapshot,
   TableSession,
+  UpdateDraftPayload,
   UpdateOrderItemPayload,
+  SendOrderPayload,
 } from '@/modules/tables/types'
 import { formatTableCode, money, sumMoney } from '@/modules/tables/utils/formatters'
+import { inheritedServiceMode } from '@/modules/tables/utils/orderDelivery'
 import { AppOperationError, SettingsValidationError } from '@/utils/errorHandler'
 
 const DELAY_MS = 60
@@ -68,6 +73,7 @@ interface OperationalDb {
   items: OrderItem[]
   allocations: AccountItemAllocation[]
   payments: Payment[]
+  paymentOps: Record<string, Payment[]>
   billRequestedSessionIds: Set<string>
   nextOrderNumber: number
   seeded: boolean
@@ -82,6 +88,7 @@ function emptyDb(): OperationalDb {
     items: [],
     allocations: [],
     payments: [],
+    paymentOps: {},
     billRequestedSessionIds: new Set(),
     nextOrderNumber: 1042,
     seeded: false,
@@ -124,6 +131,50 @@ function breakdown(gross: number, ctx: PricingContext) {
 function itemLineTotal(item: Pick<OrderItem, 'unitPrice' | 'quantity' | 'modifiers'>): number {
   const extras = sumMoney(item.modifiers.map((modifier) => modifier.priceDelta))
   return money((item.unitPrice + extras) * item.quantity)
+}
+
+function configuredLine(
+  product: Product,
+  catalog: ProductCatalog,
+  payload: Pick<AddOrderItemPayload, 'modifiers' | 'removedIngredients'>,
+): { modifiers: OrderItemModifier[]; removedIngredients: string[] } {
+  const productGroups = catalog.modifierGroups.filter((group) => product.modifierGroupIds.includes(group.id))
+  const modifiers: OrderItemModifier[] = []
+  const selectedByGroup = new Map<string, string[]>()
+  for (const modifier of payload.modifiers) {
+    const group = productGroups.find((item) => item.id === modifier.groupId && !isIngredientRestrictionGroup(item))
+    const option = group?.options.find((item) => item.id === modifier.optionId)
+    if (!group || !option) {
+      throw new AppOperationError('Hay un modificador que ya no aplica a este producto.')
+    }
+    const current = selectedByGroup.get(group.id) ?? []
+    if (group.selection === 'single' && current.length >= 1) {
+      throw new AppOperationError(`Solo puedes elegir una opción en ${group.name}.`)
+    }
+    if (group.maxSelect && current.length >= group.maxSelect) {
+      throw new AppOperationError(`Puedes elegir hasta ${group.maxSelect} opciones en ${group.name}.`)
+    }
+    selectedByGroup.set(group.id, [...current, option.id])
+    modifiers.push({
+      groupId: group.id,
+      groupName: group.name,
+      optionId: option.id,
+      optionName: option.name,
+      priceDelta: option.priceDelta,
+    })
+  }
+  for (const group of productGroups) {
+    if (isIngredientRestrictionGroup(group)) {
+      continue
+    }
+    if (group.required && (selectedByGroup.get(group.id)?.length ?? 0) < 1) {
+      throw new SettingsValidationError({ modifiers: `Selecciona una opción en ${group.name}.` })
+    }
+  }
+  const restrictionGroup = productGroups.find(isIngredientRestrictionGroup)
+  const allowedNames = new Set((restrictionGroup?.options ?? []).map((option) => option.name))
+  const removedIngredients = payload.removedIngredients.filter((name) => allowedNames.has(name))
+  return { modifiers, removedIngredients }
 }
 
 function hydrateOrder(order: Order): Order {
@@ -212,8 +263,13 @@ function mapFloorTable(floor: FloorTable): Table {
     occupiedSince: session?.openedAt ?? null,
     dinerCount: session?.dinerCount ?? null,
     waiterName: session?.waiterName ?? null,
+    waiterId: session?.waiterId ?? null,
     currentSessionId: session?.id ?? null,
     pendingBalance,
+    readyToServeQty: 0,
+    pendingPrepQty: 0,
+    waitingReleaseQty: 0,
+    preparingQty: 0,
   }
 }
 
@@ -461,6 +517,7 @@ function createOrder(session: TableSession, status: Order['status'], createdAt: 
     tableId: session.tableId,
     status,
     notes: '',
+    serviceMode: null,
     createdAt,
     sentAt,
     items: [],
@@ -510,6 +567,15 @@ function addSeedItem(input: {
     cancellationReasonId: null,
     cancellationReasonName: null,
     cancellationNote: null,
+    startedQty: 0,
+    preparedQty: 0,
+    releasedQty: 0,
+    servedQty: 0,
+    toPrepareQty: input.status === 'DRAFT' ? 0 : input.quantity,
+    toReleaseQty: 0,
+    toServeQty: 0,
+    serviceMode: null,
+    serviceCourse: null,
   }
   item.lineTotal = itemLineTotal(item)
   db.items.push(item)
@@ -716,9 +782,10 @@ export const tablesMockRepository = {
     if (payload.quantity < 1) {
       throw new SettingsValidationError({ quantity: 'La cantidad mínima es 1' })
     }
+    const configured = configuredLine(product, catalog, payload)
 
     const warning = payload.allergenIds.some((id) => product.allergenIds.includes(id))
-    const removed = payload.removedIngredients
+    const removed = configured.removedIngredients
     const item: OrderItem = {
       id: createId('itm'),
       orderId: order.id,
@@ -732,7 +799,7 @@ export const tablesMockRepository = {
       unitPrice: product.price,
       quantity: payload.quantity,
       lineTotal: 0,
-      modifiers: payload.modifiers,
+      modifiers: configured.modifiers,
       removedIngredients: removed,
       allergenIds: payload.allergenIds,
       allergenWarning: warning,
@@ -747,8 +814,16 @@ export const tablesMockRepository = {
       cancellationReasonId: null,
       cancellationReasonName: null,
       cancellationNote: null,
+      startedQty: 0,
+      preparedQty: 0,
+      releasedQty: 0,
+      servedQty: 0,
+      toPrepareQty: 0,
+      toReleaseQty: 0,
+      toServeQty: 0,
+      serviceMode: null,
+      serviceCourse: null,
     }
-    void catalog
     item.lineTotal = itemLineTotal(item)
     db.items.push(item)
     db.allocations.push({
@@ -779,11 +854,15 @@ export const tablesMockRepository = {
       }
       item.quantity = payload.quantity
     }
-    if (payload.modifiers) {
-      item.modifiers = payload.modifiers
-    }
-    if (payload.removedIngredients) {
-      item.removedIngredients = payload.removedIngredients
+    if (payload.modifiers || payload.removedIngredients) {
+      const { productsById, catalog } = await loadCatalog()
+      const product = requireFound(productsById.get(item.productId), 'El producto no está disponible.')
+      const configured = configuredLine(product, catalog, {
+        modifiers: payload.modifiers ?? item.modifiers,
+        removedIngredients: payload.removedIngredients ?? item.removedIngredients,
+      })
+      item.modifiers = configured.modifiers
+      item.removedIngredients = configured.removedIngredients
     }
     if (payload.allergenIds) {
       const { productsById } = await loadCatalog()
@@ -843,7 +922,26 @@ export const tablesMockRepository = {
     recalcSession(order.sessionId, ctx)
   },
 
-  async sendOrder(orderId: string): Promise<Order> {
+  async updateDraft(orderId: string, payload: UpdateDraftPayload): Promise<Order> {
+    await wait()
+    await seedIfNeeded()
+    const order = requireFound(
+      db.orders.find((row) => row.id === orderId),
+      'La comanda no existe.',
+    )
+    if (order.status !== 'DRAFT') {
+      throw new AppOperationError('Solo se puede actualizar un borrador.')
+    }
+    const session = requireFound(
+      db.sessions.find((row) => row.id === order.sessionId && row.status === 'OPEN'),
+      'La sesión de mesa no está abierta.',
+    )
+    void session
+    order.serviceMode = payload.serviceMode
+    return hydrateOrder(order)
+  },
+
+  async sendOrder(orderId: string, payload?: SendOrderPayload): Promise<Order> {
     await wait()
     await seedIfNeeded()
     const order = requireFound(
@@ -853,16 +951,39 @@ export const tablesMockRepository = {
     if (order.status !== 'DRAFT') {
       throw new AppOperationError('La comanda ya fue enviada.')
     }
+    const session = requireFound(
+      db.sessions.find((row) => row.id === order.sessionId && row.status === 'OPEN'),
+      'La mesa ya no está abierta.',
+    )
     const items = db.items.filter((item) => item.orderId === order.id && item.status !== 'CANCELLED')
     if (items.length === 0) {
       throw new AppOperationError('Agrega al menos un producto antes de enviar a cocina.')
     }
+    const { productsById, catalog } = await loadCatalog()
+    for (const item of items) {
+      const product = productsById.get(item.productId)
+      if (!product) {
+        throw new AppOperationError(`${item.productName} ya no está en el catálogo. Revisa el pedido.`)
+      }
+      if (!product.available) {
+        throw new AppOperationError(`${item.productName} ya no está disponible.`)
+      }
+      if (Math.abs(product.price - item.unitPrice) > 0.009) {
+        throw new AppOperationError(
+          `El precio de ${item.productName} cambió. Revisa el pedido actualizado.`,
+        )
+      }
+      configuredLine(product, catalog, item)
+    }
+    const mode = payload?.serviceMode ?? order.serviceMode ?? inheritedServiceMode(session)
     const now = new Date().toISOString()
     order.status = 'SENT'
     order.sentAt = now
+    order.serviceMode = mode
     for (const item of items) {
       item.status = 'PENDING'
       item.sentAt = now
+      item.serviceMode = mode
     }
     const ctx = await pricing()
     recalcSession(order.sessionId, ctx)
@@ -925,7 +1046,7 @@ export const tablesMockRepository = {
     return clone(item)
   },
 
-  async moveItem(orderItemId: string, toAccountId: string): Promise<void> {
+  async moveItem(orderItemId: string, toAccountId: string, quantity?: number): Promise<void> {
     await wait()
     await seedIfNeeded()
     const item = requireFound(
@@ -947,10 +1068,61 @@ export const tablesMockRepository = {
     })) {
       throw new AppOperationError('No se puede mover un consumo ya pagado.')
     }
-    item.accountId = target.id
-    for (const allocation of current) {
-      allocation.accountId = target.id
+
+    const source = current.find((row) => row.accountId === item.accountId && row.accountId !== target.id)
+      ?? current.find((row) => row.accountId !== target.id)
+
+    if (!source) {
+      if (current.length === 0) {
+        db.allocations.push({
+          id: createId('alc'),
+          accountId: target.id,
+          orderItemId: item.id,
+          quantity: quantity ?? item.quantity,
+          amount: money(item.unitPrice * (quantity ?? item.quantity)),
+        })
+      }
+      item.accountId = target.id
+      const order = requireFound(
+        db.orders.find((row) => row.id === item.orderId),
+        'La comanda no existe.',
+      )
+      const ctx = await pricing()
+      recalcSession(order.sessionId, ctx)
+      return
     }
+
+    const maxQty = Math.max(1, Math.round(source.quantity))
+    const moveQty = Math.min(Math.max(1, Math.round(quantity ?? maxQty)), maxQty)
+    const unitAmount = source.quantity > 0 ? source.amount / source.quantity : item.unitPrice
+    const moveAmount = money(unitAmount * moveQty)
+
+    if (moveQty >= maxQty) {
+      source.accountId = target.id
+    } else {
+      source.quantity = maxQty - moveQty
+      source.amount = money(source.amount - moveAmount)
+      const destination = current.find((row) => row.accountId === target.id)
+      if (destination) {
+        destination.quantity += moveQty
+        destination.amount = money(destination.amount + moveAmount)
+      } else {
+        db.allocations.push({
+          id: createId('alc'),
+          accountId: target.id,
+          orderItemId: item.id,
+          quantity: moveQty,
+          amount: moveAmount,
+        })
+      }
+    }
+
+    const remaining = db.allocations.filter((row) => row.orderItemId === item.id && row.quantity > 0)
+    const stillOnOriginal = remaining.find((row) => row.accountId === item.accountId)
+    if (!stillOnOriginal) {
+      item.accountId = remaining.sort((left, right) => right.quantity - left.quantity)[0]?.accountId ?? target.id
+    }
+
     const order = requireFound(
       db.orders.find((row) => row.id === item.orderId),
       'La comanda no existe.',
@@ -1128,6 +1300,9 @@ export const tablesMockRepository = {
   async registerPayments(payload: RegisterPaymentsPayload): Promise<Payment[]> {
     await wait()
     await seedIfNeeded()
+    if (payload.idempotencyKey && db.paymentOps[payload.idempotencyKey]) {
+      return clone(db.paymentOps[payload.idempotencyKey] ?? [])
+    }
     const account = requireFound(
       db.accounts.find((row) => row.id === payload.accountId),
       'La cuenta no existe.',
@@ -1141,6 +1316,7 @@ export const tablesMockRepository = {
     recalcAccount(account, ctx)
     const created: Payment[] = []
     let remaining = account.pendingBalance
+    let applied = 0
 
     for (const line of payload.lines) {
       const method = requireFound(
@@ -1153,16 +1329,21 @@ export const tablesMockRepository = {
       if (method.requiresReference && !line.reference?.trim()) {
         throw new SettingsValidationError({ reference: `Ingresa la referencia de ${method.name}.` })
       }
-      const received = line.receivedAmount ?? line.amount
+      const amount = money(line.amount)
+      applied = money(applied + amount)
+      if (applied - remaining > 0.01) {
+        throw new AppOperationError('El pago supera el saldo pendiente de la cuenta.')
+      }
+      let received = method.allowsChange ? money(line.receivedAmount ?? amount) : amount
       let change = 0
-      let amount = money(line.amount)
-      if (method.allowsChange && received > amount) {
-        change = money(received - amount)
+      if (method.allowsChange) {
+        if (received < amount) {
+          throw new AppOperationError('El monto recibido no cubre el pago aplicado.')
+        }
+        change = money(Math.max(0, received - amount))
+      } else {
+        received = amount
       }
-      if (amount > remaining + 0.01) {
-        amount = remaining
-      }
-      remaining = money(remaining - amount)
       const payment: Payment = {
         id: createId('pay'),
         accountId: account.id,
@@ -1172,6 +1353,7 @@ export const tablesMockRepository = {
         receivedAmount: received,
         changeAmount: change,
         reference: line.reference?.trim() || null,
+        userName: 'Administrador Sistema',
         createdAt: new Date().toISOString(),
       }
       db.payments.push(payment)
@@ -1180,6 +1362,9 @@ export const tablesMockRepository = {
 
     recalcSession(account.sessionId, ctx)
     db.billRequestedSessionIds.add(account.sessionId)
+    if (payload.idempotencyKey) {
+      db.paymentOps[payload.idempotencyKey] = clone(created)
+    }
     return clone(created)
   },
 

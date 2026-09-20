@@ -7,7 +7,7 @@ function activePeers(items: KitchenItem[], item: KitchenItem): KitchenItem[] {
   return items.filter(
     (candidate) =>
       candidate.tableSessionId === item.tableSessionId &&
-      candidate.accountId === item.accountId &&
+      candidate.orderId === item.orderId &&
       candidate.serviceCourse === item.serviceCourse &&
       !TERMINAL_KITCHEN_STATUSES.includes(candidate.status),
   )
@@ -39,6 +39,12 @@ export function promoteGroup(items: KitchenItem[], item: KitchenItem, readyToSer
         status: 'READY_TO_SERVE',
         readyAt: candidate.readyAt ?? readyToServeAt,
         readyToServeAt: candidate.readyToServeAt ?? readyToServeAt,
+        preparedQty: candidate.quantity,
+        releasedQty: candidate.quantity,
+        toPrepareQty: 0,
+        toReleaseQty: 0,
+        toServeQty: candidate.quantity - candidate.servedQty,
+        statusLabel: 'Listo para entregar',
       }
     }
     return candidate
@@ -61,12 +67,12 @@ export function buildCoordinationGroups(items: KitchenItem[]): CoordinationGroup
   for (const [key, groupItems] of map) {
     const sample = groupItems[0]
     if (!sample) continue
-    const readyCount = groupItems.filter((item) =>
-      item.status === 'READY' || item.status === 'WAITING_COORDINATION' || item.status === 'READY_TO_SERVE',
-    ).length
+    const readyCount = groupItems.reduce((sum, item) => sum + item.preparedQty, 0)
     groups.push({
       key,
       tableSessionId: sample.tableSessionId,
+      orderId: sample.orderId,
+      orderNumber: sample.orderNumber,
       accountId: sample.accountId,
       tableName: sample.tableName,
       accountLabel: sample.accountLabel,
@@ -75,8 +81,13 @@ export function buildCoordinationGroups(items: KitchenItem[]): CoordinationGroup
       serviceMode: sample.serviceMode,
       items: groupItems,
       readyCount,
-      total: groupItems.length,
-      complete: readyCount === groupItems.length && groupItems.length > 0,
+      total: groupItems.reduce((sum, item) => sum + item.quantity, 0),
+      releasedQty: groupItems.reduce((sum, item) => sum + item.releasedQty, 0),
+      complete: readyCount === groupItems.reduce((sum, item) => sum + item.quantity, 0) && groupItems.length > 0,
+      canRelease: groupItems.every((item) => item.toPrepareQty === 0) && groupItems.some((item) => item.toReleaseQty > 0),
+      statusLabel: groupItems.every((item) => item.toPrepareQty === 0)
+        ? 'Preparación completa · Pendiente de liberar'
+        : 'En preparación',
     })
   }
 
@@ -90,8 +101,8 @@ export function buildCoordinationGroups(items: KitchenItem[]): CoordinationGroup
 export function buildDispatchGroups(items: KitchenItem[]): DispatchGroup[] {
   const map = new Map<string, KitchenItem[]>()
   for (const item of items) {
-    if (item.status !== 'READY_TO_SERVE') continue
-    const key = `${item.tableId}:${item.serviceCourse}`
+    if (item.toServeQty < 1) continue
+    const key = `${item.tableSessionId}:${item.orderId}:${item.serviceCourse}`
     const current = map.get(key) ?? []
     current.push(item)
     map.set(key, current)
@@ -107,12 +118,17 @@ export function buildDispatchGroups(items: KitchenItem[]): DispatchGroup[] {
       .sort()[0] ?? sample.readyAt ?? sample.sentAt
     groups.push({
       key,
+      tableId: sample.tableId,
+      tableSessionId: sample.tableSessionId,
+      orderId: sample.orderId,
+      orderNumber: sample.orderNumber,
       tableName: sample.tableName,
       accountLabel: sample.accountLabel,
       waiterName: sample.waiterName,
       serviceCourse: sample.serviceCourse,
       items: groupItems,
       readyToServeAt,
+      toServeQty: groupItems.reduce((sum, item) => sum + item.toServeQty, 0),
     })
   }
 

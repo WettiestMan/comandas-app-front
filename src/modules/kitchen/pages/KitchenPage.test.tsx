@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PERMISSIONS } from '@/constants/permissions'
 import { KitchenPage } from '@/modules/kitchen/pages/KitchenPage'
 import { resetKitchenMocks } from '@/modules/kitchen/services/kitchen.mocks'
+import { useKitchenUiStore } from '@/modules/kitchen/store/kitchen.store'
 import { useAuthStore } from '@/store/auth.store'
 
 vi.mock('@/modules/kitchen/services/kitchen.service', async () => {
@@ -34,6 +35,7 @@ function renderKitchen() {
 describe('KitchenPage', () => {
   beforeEach(() => {
     resetKitchenMocks()
+    useKitchenUiStore.setState({ areaId: 'all', boardTab: 'PENDING' })
     useAuthStore.setState({
       permissions: [PERMISSIONS.KDS_VER, PERMISSIONS.KDS_GESTIONAR],
       roles: [{ id: 1, code: 'ADMIN', name: 'Administrador' }],
@@ -47,14 +49,15 @@ describe('KitchenPage', () => {
     renderKitchen()
 
     expect(await screen.findByText(/Ceviche Mixto/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Todas las Estaciones/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Todas las estaciones/i })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Cocina Fría' }))
     expect(await screen.findByText(/Ceviche Mixto/)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Iniciar' }))
+    await user.click(screen.getByRole('button', { name: /Iniciar 1 unidad/ }))
+    await user.click(screen.getByRole('button', { name: /En preparación/ }))
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Marcar Listo' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Marcar 1 como preparada/ })).toBeInTheDocument()
     })
   }, 15_000)
 })

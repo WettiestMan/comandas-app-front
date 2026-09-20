@@ -45,7 +45,7 @@ export function groupItemsByOrder(items: KitchenItem[]): KitchenItem[][] {
 }
 
 export function groupKey(item: KitchenItem): string {
-  return `${item.tableSessionId}:${item.accountId}:${item.serviceCourse}`
+  return `${item.tableSessionId}:${item.orderId}:${item.serviceCourse}`
 }
 
 export interface KitchenStationGroup {
@@ -64,7 +64,7 @@ export interface KitchenStationGroup {
 export function groupItemsByStation(items: KitchenItem[]): KitchenStationGroup[] {
   const map = new Map<string, KitchenItem[]>()
   for (const item of items) {
-    const key = `${item.tableId}:${item.accountId}:${item.kitchenArea.id || item.kitchenArea.slug}`
+    const key = `${item.tableSessionId}:${item.orderId}:${item.serviceCourse}:${item.kitchenArea.id || item.kitchenArea.slug}`
     const current = map.get(key) ?? []
     current.push(item)
     map.set(key, current)
@@ -73,13 +73,8 @@ export function groupItemsByStation(items: KitchenItem[]): KitchenStationGroup[]
   return [...map.entries()]
     .map(([key, groupItems]) => {
       const sample = groupItems[0]
-      const readyCount = groupItems.filter(
-        (item) =>
-          item.status === 'READY' ||
-          item.status === 'WAITING_COORDINATION' ||
-          item.status === 'READY_TO_SERVE' ||
-          item.status === 'SERVED',
-      ).length
+      const readyCount = groupItems.reduce((sum, item) => sum + item.preparedQty, 0)
+      const total = groupItems.reduce((sum, item) => sum + item.quantity, 0)
       return {
         key,
         tableId: sample?.tableId ?? '',
@@ -90,7 +85,7 @@ export function groupItemsByStation(items: KitchenItem[]): KitchenStationGroup[]
         kitchenArea: sample?.kitchenArea ?? { id: '', name: 'Cocina', slug: '', color: 'gray' },
         items: groupItems,
         readyCount,
-        total: groupItems.length,
+        total,
       }
     })
     .sort((a, b) => a.tableName.localeCompare(b.tableName, 'es'))

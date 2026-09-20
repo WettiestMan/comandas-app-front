@@ -7,6 +7,7 @@ import type {
   Order,
   OrderItem,
   Payment,
+  PreBill,
   Product,
   ProductCatalog,
   ProductCategory,
@@ -18,6 +19,8 @@ import type {
 import { TABLE_STATUSES } from '@/modules/tables/types'
 import { ORDER_ITEM_STATUSES, ORDER_LIFECYCLE_STATUSES } from '@/modules/tables/types/orders.types'
 import { ACCOUNT_STATUSES } from '@/modules/tables/types/accounts.types'
+import { spanishAllergenName } from '@/modules/tables/constants/catalog'
+import { parseOrderServiceMode } from '@/modules/tables/utils/orderDelivery'
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
@@ -94,8 +97,13 @@ export function mapTable(dto: unknown): Table {
       return Number.isFinite(value) ? value : null
     })(),
     waiterName: pickNullable(row, 'waiter_name', 'waiterName'),
+    waiterId: pickNullable(row, 'waiter_id', 'waiterId'),
     currentSessionId: pickNullable(row, 'current_session_id', 'currentSessionId'),
     pendingBalance: pickNumber(row, 0, 'pending_balance', 'pendingBalance'),
+    readyToServeQty: pickNumber(row, 0, 'ready_to_serve_qty', 'readyToServeQty'),
+    pendingPrepQty: pickNumber(row, 0, 'pending_prep_qty', 'pendingPrepQty'),
+    waitingReleaseQty: pickNumber(row, 0, 'waiting_release_qty', 'waitingReleaseQty'),
+    preparingQty: pickNumber(row, 0, 'preparing_qty', 'preparingQty'),
   }
 }
 
@@ -131,7 +139,7 @@ function mapDiner(dto: unknown): Diner {
   }
 }
 
-function mapAccount(dto: unknown): Account {
+export function mapAccount(dto: unknown): Account {
   const row = asRecord(dto)
   const status = pickString(row, 'status')
   return {
@@ -205,6 +213,15 @@ export function mapOrderItem(dto: unknown): OrderItem {
     cancellationReasonId: pickNullable(row, 'cancellation_reason_id', 'cancellationReasonId'),
     cancellationReasonName: pickNullable(row, 'cancellation_reason_name', 'cancellationReasonName'),
     cancellationNote: pickNullable(row, 'cancellation_note', 'cancellationNote'),
+    startedQty: pickNumber(row, 0, 'started_qty', 'startedQty'),
+    preparedQty: pickNumber(row, 0, 'prepared_qty', 'preparedQty'),
+    releasedQty: pickNumber(row, 0, 'released_qty', 'releasedQty'),
+    servedQty: pickNumber(row, 0, 'served_qty', 'servedQty'),
+    toPrepareQty: pickNumber(row, Math.max(0, pickNumber(row, 1, 'quantity') - pickNumber(row, 0, 'prepared_qty', 'preparedQty')), 'to_prepare_qty', 'toPrepareQty'),
+    toReleaseQty: pickNumber(row, 0, 'to_release_qty', 'toReleaseQty'),
+    toServeQty: pickNumber(row, 0, 'to_serve_qty', 'toServeQty'),
+    serviceMode: pickString(row, 'service_mode', 'serviceMode') === 'AS_READY' ? 'AS_READY' : pickString(row, 'service_mode', 'serviceMode') === 'COORDINATED' ? 'COORDINATED' : null,
+    serviceCourse: pickNullable(row, 'service_course', 'serviceCourse'),
   }
 }
 
@@ -229,11 +246,12 @@ export function mapOrder(dto: unknown): Order {
     notes: pickString(row, 'notes'),
     createdAt: pickString(row, 'created_at', 'createdAt'),
     sentAt: pickNullable(row, 'sent_at', 'sentAt'),
+    serviceMode: parseOrderServiceMode(pickString(row, 'service_mode', 'serviceMode') || null),
     items,
   }
 }
 
-function mapPayment(dto: unknown): Payment {
+export function mapPayment(dto: unknown): Payment {
   const row = asRecord(dto)
   return {
     id: pickString(row, 'id'),
@@ -244,6 +262,7 @@ function mapPayment(dto: unknown): Payment {
     receivedAmount: pickNumber(row, 0, 'received_amount', 'receivedAmount'),
     changeAmount: pickNumber(row, 0, 'change_amount', 'changeAmount'),
     reference: pickNullable(row, 'reference'),
+    userName: pickNullable(row, 'user_name', 'userName'),
     createdAt: pickString(row, 'created_at', 'createdAt'),
   }
 }
@@ -306,6 +325,10 @@ function mapCatalogModifierGroup(dto: unknown): ProductModifierGroup {
     dishModifierName: pickString(row, 'dish_modifier_name', 'dishModifierName') || pickString(row, 'name'),
     selection: selection === 'multiple' ? 'multiple' : 'single',
     required: pickBool(row, false, 'required', 'is_required', 'isRequired'),
+    maxSelect: (() => {
+      const value = pickNumber(row, 0, 'max_select', 'maxSelect', 'max_selections')
+      return value > 0 ? value : null
+    })(),
     options: asList(row.options ?? row.modifiers).map((option) => {
       const optionRow = asRecord(option)
       return {
@@ -319,11 +342,14 @@ function mapCatalogModifierGroup(dto: unknown): ProductModifierGroup {
 
 function mapCatalogAllergen(dto: unknown): Allergen {
   const row = asRecord(dto)
+  const code = pickString(row, 'code')
+  const rawName = pickString(row, 'name')
+  const name = spanishAllergenName(rawName, code)
   return {
     id: pickString(row, 'id'),
-    code: pickString(row, 'code'),
-    name: pickString(row, 'name'),
-    containsLabel: pickString(row, 'contains_label', 'containsLabel') || pickString(row, 'name'),
+    code,
+    name,
+    containsLabel: pickString(row, 'contains_label', 'containsLabel') || name,
   }
 }
 
@@ -345,6 +371,51 @@ export function mapCatalog(dto: unknown): ProductCatalog {
     modifierGroups: asList(row.modifier_groups ?? row.modifierGroups).map(mapCatalogModifierGroup),
     allergens: asList(row.allergens).map(mapCatalogAllergen),
     kitchenAreas: asList(row.kitchen_areas ?? row.kitchenAreas).map(mapKitchenAreaRef),
+  }
+}
+
+function mapPreBillModifiers(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .map((item) => {
+      if (typeof item === 'string') return item
+      const row = asRecord(item)
+      return pickString(row, 'option_name', 'optionName', 'modifier_name', 'modifierName', 'name')
+    })
+    .filter((name) => name.length > 0)
+}
+
+export function mapPreBill(dto: unknown): PreBill {
+  const row = asRecord(dto)
+  return {
+    accountId: pickString(row, 'account_id', 'accountId'),
+    accountName: pickString(row, 'account_name', 'accountName'),
+    tableCode: pickString(row, 'table_code', 'tableCode'),
+    dinerCount: pickNumber(row, 0, 'diner_count', 'dinerCount'),
+    items: asList(row.items).map((itemDto) => {
+      const item = asRecord(itemDto)
+      const quantity = pickNumber(item, 0, 'quantity')
+      const unitPrice = pickNumber(item, 0, 'unit_price', 'unitPrice')
+      const mappedTotal = pickNumber(item, Number.NaN, 'line_total', 'lineTotal')
+      return {
+        orderItemId: pickString(item, 'order_item_id', 'orderItemId'),
+        name: pickString(item, 'name') || 'Producto',
+        quantity,
+        unitPrice,
+        lineTotal: Number.isFinite(mappedTotal) ? mappedTotal : quantity * unitPrice,
+        modifiers: mapPreBillModifiers(item.modifiers),
+      }
+    }),
+    subtotal: pickNumber(row, 0, 'subtotal'),
+    taxPercent: pickNumber(row, 0, 'tax_percent', 'taxPercent'),
+    taxAmount: pickNumber(row, 0, 'tax_amount', 'taxAmount'),
+    includeTaxInPrices: pickBool(row, true, 'include_tax_in_prices', 'includeTaxInPrices'),
+    serviceChargePercent: pickNumber(row, 0, 'service_charge_percent', 'serviceChargePercent'),
+    serviceCharge: pickNumber(row, 0, 'service_charge', 'serviceCharge'),
+    total: pickNumber(row, 0, 'total'),
+    paidAmount: pickNumber(row, 0, 'paid_amount', 'paidAmount'),
+    pendingBalance: pickNumber(row, 0, 'pending_balance', 'pendingBalance'),
+    generatedAt: pickString(row, 'generated_at', 'generatedAt'),
   }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatTime } from '@/utils/formatTime'
-import { mapCatalog, mapOrder, mapServiceSnapshot } from '@/modules/tables/services/tables.mapper'
+import { mapCatalog, mapOrder, mapPreBill, mapServiceSnapshot } from '@/modules/tables/services/tables.mapper'
 
 describe('formatTime', () => {
   it('returns a dash for empty or invalid values instead of throwing', () => {
@@ -94,7 +94,10 @@ describe('mapCatalog', () => {
           options: [{ id: '9', name: '3/4', price_delta: 0 }],
         },
       ],
-      allergens: [{ id: '2', code: 'SOY', name: 'Soya', contains_label: 'salsa de soya' }],
+      allergens: [
+        { id: '2', code: 'SOY', name: 'Bean Soya', contains_label: 'salsa de soya' },
+        { id: '3', code: 'DAIRY', name: 'Milk Lácteos' },
+      ],
       kitchen_areas: [{ id: '1', name: 'Cocina Caliente', color: 'red', target_time_minutes: 15 }],
     })
 
@@ -102,6 +105,9 @@ describe('mapCatalog', () => {
     expect(catalog.products[0]?.allergenIds).toEqual(['2'])
     expect(catalog.products[0]?.categoryId).toBe('3')
     expect(catalog.modifierGroups[0]?.options[0]?.priceDelta).toBe(0)
+    expect(catalog.modifierGroups[0]?.maxSelect).toBeNull()
+    expect(catalog.allergens[0]?.name).toBe('Soya')
+    expect(catalog.allergens[1]?.name).toBe('Lácteos')
     expect(catalog.products[0]?.modifierGroupIds.length).toBeGreaterThan(0)
   })
 
@@ -157,4 +163,109 @@ describe('mapOrder', () => {
     expect(order.status).toBe('SENT')
     expect(order.items[0]?.status).toBe('PENDING')
   })
+
+  it('maps started_qty without changing existing quantity fields', () => {
+    const order = mapOrder({
+      id: '3',
+      number: 3,
+      session_id: 'ses-1',
+      table_id: '1',
+      status: 'IN_PROGRESS',
+      notes: '',
+      created_at: '2026-09-17T22:32:00-05:00',
+      sent_at: '2026-09-17T22:32:00-05:00',
+      items: [
+        {
+          id: 'item-3',
+          order_id: '3',
+          account_id: 'acc-1',
+          product_id: '12',
+          product_name: 'Ají de gallina',
+          status: 'IN_PREPARATION',
+          quantity: 2,
+          unit_price: 24,
+          line_total: 48,
+          started_qty: 1,
+          prepared_qty: 0,
+          released_qty: 0,
+          served_qty: 0,
+        },
+      ],
+    })
+
+    expect(order.items[0]?.startedQty).toBe(1)
+    expect(order.items[0]?.quantity).toBe(2)
+    expect(order.items[0]?.servedQty).toBe(0)
+  })
+
+  it('maps a draft order service_mode without inheriting the table default', () => {
+    const order = mapOrder({
+      id: '4',
+      number: 4,
+      session_id: 'ses-1',
+      table_id: '1',
+      status: 'DRAFT',
+      notes: '',
+      service_mode: 'AS_READY',
+      created_at: '2026-09-17T22:32:00-05:00',
+      sent_at: null,
+      items: [],
+    })
+
+    expect(order.serviceMode).toBe('AS_READY')
+    expect(
+      mapOrder({
+        id: '5',
+        number: 5,
+        session_id: 'ses-1',
+        table_id: '1',
+        status: 'DRAFT',
+        notes: '',
+        service_mode: null,
+        created_at: '2026-09-17T22:32:00-05:00',
+        sent_at: null,
+        items: [],
+      }).serviceMode,
+    ).toBeNull()
+  })
 })
+
+describe('mapPreBill', () => {
+  it('maps Laravel snake_case pre-bill fields used by the ticket', () => {
+    const bill = mapPreBill({
+      account_id: 'acc-01',
+      account_name: 'Cuenta General',
+      table_code: 'M-05',
+      diner_count: 1,
+      items: [
+        {
+          order_item_id: 'itm-01',
+          name: 'Ají de Gallina Norteño',
+          quantity: 1,
+          unit_price: 36,
+          line_total: 36,
+          modifiers: ['Sin ají'],
+        },
+      ],
+      subtotal: 30.51,
+      tax_percent: 18,
+      tax_amount: 5.49,
+      include_tax_in_prices: true,
+      service_charge_percent: 0,
+      service_charge: 0,
+      total: 36,
+      paid_amount: 0,
+      pending_balance: 36,
+      generated_at: '2026-09-20T09:57:00-05:00',
+    })
+
+    expect(bill.tableCode).toBe('M-05')
+    expect(bill.dinerCount).toBe(1)
+    expect(bill.items[0]?.lineTotal).toBe(36)
+    expect(bill.taxPercent).toBe(18)
+    expect(bill.taxAmount).toBe(5.49)
+    expect(bill.includeTaxInPrices).toBe(true)
+    expect(bill.generatedAt).toBe('2026-09-20T09:57:00-05:00')
+  })
+})
+

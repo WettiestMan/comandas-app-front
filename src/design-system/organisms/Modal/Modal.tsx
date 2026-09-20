@@ -7,11 +7,13 @@ export type ModalSize = 'sm' | 'md' | 'lg'
 export interface ModalProps {
   open: boolean
   onClose: () => void
-  title: string
+  title: ReactNode
   description?: string
   children?: ReactNode
   footer?: ReactNode
   size?: ModalSize
+  className?: string
+  closeDisabled?: boolean
 }
 
 const sizeClassName: Record<ModalSize, string> = {
@@ -25,7 +27,17 @@ const sizeClassName: Record<ModalSize, string> = {
  * scroll while open, and focuses the panel on mount. Rendered through a
  * portal so it always stacks above the app shell (sidebar/navbar).
  */
-export function Modal({ open, onClose, title, description, children, footer, size = 'md' }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  footer,
+  size = 'md',
+  className = '',
+  closeDisabled = false,
+}: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
 
@@ -39,7 +51,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     panelRef.current?.focus()
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !closeDisabled) {
         onClose()
       }
     }
@@ -50,7 +62,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
       document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [open, onClose])
+  }, [open, onClose, closeDisabled])
 
   if (!open) {
     return null
@@ -58,10 +70,16 @@ export function Modal({ open, onClose, title, description, children, footer, siz
 
   return createPortal(
     <div className="ds-modal">
-      <button type="button" className="ds-modal__overlay" aria-label="Cerrar" onClick={onClose} />
+      <button
+        type="button"
+        className="ds-modal__overlay"
+        aria-label="Cerrar"
+        onClick={closeDisabled ? undefined : onClose}
+        disabled={closeDisabled}
+      />
       <div
         ref={panelRef}
-        className={`ds-modal__panel ${sizeClassName[size]}`}
+        className={`ds-modal__panel ${sizeClassName[size]} ${className}`.trim()}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -74,7 +92,13 @@ export function Modal({ open, onClose, title, description, children, footer, siz
             </h2>
             {description ? <p className="ds-modal__description">{description}</p> : null}
           </div>
-          <button type="button" className="ds-modal__close" onClick={onClose} aria-label="Cerrar">
+          <button
+            type="button"
+            className="ds-modal__close"
+            onClick={onClose}
+            aria-label="Cerrar"
+            disabled={closeDisabled}
+          >
             <X size={18} aria-hidden />
           </button>
         </div>
