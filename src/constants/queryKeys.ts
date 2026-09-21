@@ -30,6 +30,10 @@ export const queryKeys = {
   },
   inventory: {
     all: ['inventory'] as const,
+    stock: (filters: unknown) => ['inventory', 'stock', filters] as const,
+    kardex: (filters: unknown) => ['inventory', 'kardex', filters] as const,
+    wastes: (filters: unknown) => ['inventory', 'wastes', filters] as const,
+    meta: ['inventory', 'meta'] as const,
     detail: (id: string) => ['inventory', id] as const,
   },
   products: {

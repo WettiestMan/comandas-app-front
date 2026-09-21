@@ -51,6 +51,7 @@ export function KitchenPage() {
   const unitCounts = useMemo(() => countKitchenUnits(visible), [visible])
   const boardItems = useMemo(() => visible.filter((item) => itemMatchesPrepTab(item, boardTab)), [visible, boardTab])
   const busy = mutations.start.isPending || mutations.ready.isPending
+  const mutationError = mutations.start.error ?? mutations.ready.error
 
   return (
     <section className="kitchen-page kitchen-page--kds">
@@ -67,6 +68,7 @@ export function KitchenPage() {
       />
       {boardQuery.isLoading ? <Spinner size="md" label="Cargando preparación" /> : null}
       {boardQuery.isError ? <p className="tables-feedback tables-feedback--error">{getErrorMessage(boardQuery.error)}</p> : null}
+      {mutationError ? <p className="tables-feedback tables-feedback--error">{getErrorMessage(mutationError)}</p> : null}
       {!boardQuery.isLoading && boardItems.length === 0 ? (
         <EmptyState
           icon={CookingPot}
