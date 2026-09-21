@@ -41,6 +41,7 @@ export type {
   PaymentLinePayload,
   PaymentMethodRef,
   PreBill,
+  Receipt,
   RegisterPaymentsPayload,
 } from './payments.types'
 

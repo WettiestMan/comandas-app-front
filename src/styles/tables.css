@@ -1538,3 +1538,13 @@
     display: none !important;
   }
 }
+.tables-receipt { width: min(100%, 42rem); padding: 1.25rem; border: 1px solid #dbeafe; border-radius: 1rem; background: #fff; box-shadow: 0 12px 32px rgb(15 23 42 / 8%); }
+.tables-receipt__header, .tables-receipt__header > div, .tables-receipt__total, .tables-receipt li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.tables-receipt__header > div { justify-content: flex-start; }
+.tables-receipt__header span, .tables-receipt__meta { color: #64748b; font-size: .82rem; }
+.tables-receipt__header strong { display: block; color: #0f172a; }
+.tables-receipt__meta { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; margin: 1rem 0; padding-bottom: .85rem; border-bottom: 1px dashed #cbd5e1; }
+.tables-receipt ul { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }
+.tables-receipt__total { margin-top: 1rem; padding-top: .9rem; border-top: 2px solid #0f172a; font-size: 1.1rem; }
+.tables-pay-page__foot { display: grid; justify-items: start; gap: 1rem; }
+@media print { body * { visibility: hidden; } .tables-receipt, .tables-receipt * { visibility: visible; } .tables-receipt { position: absolute; inset: 0 auto auto 0; width: 100%; box-shadow: none; } .tables-receipt button { display: none; } }

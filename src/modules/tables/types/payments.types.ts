@@ -33,6 +33,20 @@ export interface RegisterPaymentsPayload {
   idempotencyKey?: string
 }
 
+export interface Receipt {
+  id: string
+  number: string
+  type: string
+  issuedAt: string
+  cashier: string | null
+  tableCode: string | null
+  subtotal: number
+  taxAmount: number
+  total: number
+  items: Array<{ name: string; quantity: number; unitPrice: number; total: number }>
+  payments: Array<{ method: string; amount: number; receivedAmount: number; changeAmount: number; reference: string | null }>
+}
+
 export interface PreBill {
   accountId: string
   accountName: string
