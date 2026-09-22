@@ -32,6 +32,12 @@ export const API_ENDPOINTS = {
   cashRegister: '/cash-register',
   sales: '/sales',
   reports: '/reports',
+  reportsOverview: '/reports/overview',
+  reportsSales: '/reports/sales',
+  reportsPayments: '/reports/payments',
+  reportsProducts: '/reports/products',
+  reportsKitchen: '/reports/kitchen',
+  reportsWastes: '/reports/wastes',
   users: '/users',
   settings: {
     restaurant: '/settings/restaurant',
