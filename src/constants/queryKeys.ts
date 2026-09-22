@@ -51,7 +51,12 @@ export const queryKeys = {
     all: ['sales'] as const,
   },
   reports: {
-    summary: ['reports', 'summary'] as const,
+    overview: (filters: unknown) => ['reports', 'overview', filters] as const,
+    sales: (filters: unknown) => ['reports', 'sales', filters] as const,
+    payments: (filters: unknown) => ['reports', 'payments', filters] as const,
+    products: (filters: unknown) => ['reports', 'products', filters] as const,
+    kitchen: (filters: unknown) => ['reports', 'kitchen', filters] as const,
+    wastes: (filters: unknown) => ['reports', 'wastes', filters] as const,
   },
   users: {
     all: ['users'] as const,

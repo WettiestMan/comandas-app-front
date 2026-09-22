@@ -183,7 +183,7 @@ export const navigationConfig: NavigationItem[] = [
   {
     key: 'reports',
     label: 'Reportes',
-    description: 'Análisis financiero, exportaciones contables e historial detallado.',
+    description: 'Resumen gerencial de ventas, cobros, cocina, stock y mermas.',
     path: ROUTES.reports,
     icon: ChartColumn,
     accent: 'violet',

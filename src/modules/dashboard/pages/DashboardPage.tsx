@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { Spinner } from '@/design-system'
+import { Button, Spinner } from '@/design-system'
 import { filterNavigationForUser, navigationConfig } from '@/config/navigation'
+import { PERMISSIONS } from '@/constants/permissions'
 import { queryKeys } from '@/constants/queryKeys'
+import { ROUTES } from '@/constants/routes'
 import { useAuth } from '@/hooks/useAuth'
 import { usePermissions } from '@/hooks/usePermissions'
 import { getDashboardOverview } from '@/modules/dashboard/services/dashboard.service'
@@ -57,6 +59,14 @@ export function DashboardPage() {
             </div>
           ))}
         </div>
+      ) : null}
+
+      {permissions.includes(PERMISSIONS.REPORTES_VER) ? (
+        <p className="page-shell__note">
+          <Button variant="ghost" onClick={() => void navigate(ROUTES.reports)}>
+            Ver resumen gerencial
+          </Button>
+        </p>
       ) : null}
 
       <div className="dashboard-section-header">
