@@ -1,5 +1,6 @@
 .cash-page { display: grid; gap: 1.5rem; }
 .cash-feedback { margin: 0; padding: .85rem 1rem; border: 1px solid #bbf7d0; border-radius: .75rem; background: #f0fdf4; color: #166534; }
+.cash-feedback--error { border-color: var(--color-danger); background: var(--color-danger-soft); color: var(--color-danger); }
 .cash-card { display: grid; gap: 1.25rem; padding: 1.5rem; border: 1px solid var(--color-border, #e2e8f0); border-radius: 1rem; background: #fff; box-shadow: 0 10px 30px rgb(15 23 42 / 5%); }
 .cash-card h2 { margin: .4rem 0; color: #0f172a; }
 .cash-card p { margin: 0; color: #64748b; }
