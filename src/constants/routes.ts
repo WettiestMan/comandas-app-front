@@ -58,3 +58,16 @@ export function tableSplitPath(tableId: string): string {
 export function tablePaymentPath(tableId: string): string {
   return `/tables/${tableId}/pay`
 }
+
+export function inventoryPath(
+  view?: 'stock' | 'kardex' | 'wastes',
+  ingredientId?: string,
+  extras?: { level?: string },
+): string {
+  const params = new URLSearchParams()
+  if (view) params.set('view', view)
+  if (ingredientId) params.set('ingredient', ingredientId)
+  if (extras?.level) params.set('level', extras.level)
+  const query = params.toString()
+  return query ? `/inventory?${query}` : '/inventory'
+}

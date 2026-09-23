@@ -88,9 +88,10 @@ export function InventoryPage() {
 }
 
 function StockPanel({ onOpenKardex }: { onOpenKardex: (id: string) => void }) {
+  const [params] = useSearchParams()
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
-  const [level, setLevel] = useState('')
+  const [level, setLevel] = useState(params.get('level') ?? '')
   const [page, setPage] = useState(1)
   const metaQuery = useQuery({ queryKey: queryKeys.inventory.meta, queryFn: inventoryService.meta })
   const query = useQuery({
