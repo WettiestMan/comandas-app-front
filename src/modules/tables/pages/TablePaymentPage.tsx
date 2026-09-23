@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Badge, Button, Select, Spinner } from '@/design-system'
@@ -9,7 +9,7 @@ import { useInvalidateTable, useTableServiceQuery } from '@/modules/tables/hooks
 import { paymentsService } from '@/modules/tables/services/payments.service'
 import { settingsService } from '@/modules/settings/services/settings.service'
 import { useTablesUiStore } from '@/modules/tables/store/tables.ui.store'
-import type { Payment } from '@/modules/tables/types'
+import type { Payment, Receipt } from '@/modules/tables/types'
 import {
   clearInflightPayment,
   readInflightPayment,
@@ -18,7 +18,7 @@ import {
 import { sumMoney } from '@/modules/tables/utils/formatters'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { getErrorMessage } from '@/utils/errorHandler'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Printer, ReceiptText } from 'lucide-react'
 import '@/styles/tables.css'
 
 function chargeBadge(status: string, pendingBalance: number): { label: string; variant: 'warning' | 'info' | 'success' | 'default' } {
@@ -41,6 +41,7 @@ export function TablePaymentPage() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [lastPayments, setLastPayments] = useState<Payment[] | null>(null)
+  const [lastReceipt, setLastReceipt] = useState<Receipt | null>(null)
 
   const methodsQuery = useQuery({
     queryKey: queryKeys.tables.paymentMethods,
@@ -58,19 +59,20 @@ export function TablePaymentPage() {
     accounts.find((item) => item.pendingBalance > 0) ??
     accounts[0] ??
     null
+  const accountId = account?.id
 
   const payMutation = useMutation({
     mutationFn: paymentsService.register,
   })
 
   useEffect(() => {
-    if (!account) return
-    const inflight = readInflightPayment(account.id)
+    if (!accountId) return
+    const inflight = readInflightPayment(accountId)
     if (!inflight) return
     void (async () => {
       try {
         const payments = await paymentsService.register(inflight)
-        clearInflightPayment(account.id)
+        clearInflightPayment(accountId)
         setLastPayments(payments)
         const applied = sumMoney(payments.map((payment) => payment.amount))
         const change = sumMoney(payments.map((payment) => payment.changeAmount))
@@ -82,12 +84,9 @@ export function TablePaymentPage() {
         setError('Hay un cobro pendiente de confirmar. Revisa el saldo e inténtalo de nuevo.')
       }
     })()
-  }, [account?.id])
+  }, [accountId, invalidate])
 
-  const badge = useMemo(
-    () => chargeBadge(account?.status ?? 'OPEN', account?.pendingBalance ?? 0),
-    [account?.pendingBalance, account?.status],
-  )
+  const badge = chargeBadge(account?.status ?? 'OPEN', account?.pendingBalance ?? 0)
 
   if (serviceQuery.isLoading || methodsQuery.isLoading || !snapshot?.table) {
     return <Spinner size="md" label="Cargando cobro" />
@@ -163,6 +162,9 @@ export function TablePaymentPage() {
               const applied = sumMoney(payments.map((payment) => payment.amount))
               const change = sumMoney(payments.map((payment) => payment.changeAmount))
               const remaining = Math.max(0, account.pendingBalance - applied)
+              if (remaining <= 0) {
+                setLastReceipt(await paymentsService.receipt(account.id))
+              }
               setSuccess(
                 remaining > 0
                   ? `Abono registrado: ${formatCurrency(applied)}. Saldo pendiente: ${formatCurrency(remaining)}.`
@@ -180,22 +182,21 @@ export function TablePaymentPage() {
       )}
 
       {lastPayments && lastPayments.length > 0 ? (
-        <p className="tables-pay-page__foot">
-          <Button variant="secondary" onClick={() => void navigate(tableServicePath(tableId))}>
-            Volver a la mesa
-          </Button>
-        </p>
+        <div className="tables-pay-page__foot">
+          {lastReceipt ? (
+            <article className="tables-receipt" aria-label={`Comprobante ${lastReceipt.number}`}>
+              <div className="tables-receipt__header">
+                <div><ReceiptText size={22} /><div><span>{lastReceipt.type}</span><strong>{lastReceipt.number}</strong></div></div>
+                <Button variant="secondary" size="sm" onClick={() => window.print()}><Printer size={16} /> Imprimir comprobante</Button>
+              </div>
+              <div className="tables-receipt__meta"><span>Mesa {lastReceipt.tableCode}</span><span>Cajero: {lastReceipt.cashier}</span><span>{new Date(lastReceipt.issuedAt).toLocaleString('es-PE')}</span></div>
+              <ul>{lastReceipt.items.map((item, index) => <li key={`${item.name}-${index}`}><span>{item.quantity} × {item.name}</span><strong>{formatCurrency(item.total)}</strong></li>)}</ul>
+              <div className="tables-receipt__total"><span>Total</span><strong>{formatCurrency(lastReceipt.total)}</strong></div>
+            </article>
+          ) : null}
+          <Button variant="secondary" onClick={() => void navigate(tableServicePath(tableId))}>Volver a la mesa</Button>
+        </div>
       ) : null}
     </section>
   )
-}
-
-function buildSuccess(payments: Payment[], previousPending: number): string {
-  const applied = sumMoney(payments.map((payment) => payment.amount))
-  const change = sumMoney(payments.map((payment) => payment.changeAmount))
-  const remaining = Math.max(0, previousPending - applied)
-  if (remaining > 0) {
-    return `Abono registrado: ${formatCurrency(applied)}. Saldo pendiente: ${formatCurrency(remaining)}.`
-  }
-  return `Pago registrado: ${formatCurrency(applied)}.${change > 0 ? ` Vuelto: ${formatCurrency(change)}.` : ''} La mesa sigue abierta.`
 }
