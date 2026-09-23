@@ -9,6 +9,11 @@ import { formatCurrency } from '@/utils/formatCurrency'
 import { getErrorMessage } from '@/utils/errorHandler'
 import '@/styles/cash-register.css'
 
+type CashFeedback = {
+  message: string
+  type: 'success' | 'error'
+}
+
 function readAmount(value: string): number {
   const amount = Number(value.replace(',', '.'))
   return Number.isFinite(amount) ? amount : 0
@@ -20,7 +25,7 @@ export function CashRegisterPage() {
   const [openingInput, setOpeningInput] = useState('100.00')
   const [counted, setCounted] = useState<Record<string, string>>({ CASH: '' })
   const [closing, setClosing] = useState(false)
-  const [feedback, setFeedback] = useState<string | null>(null)
+  const [feedback, setFeedback] = useState<CashFeedback | null>(null)
 
   const currentQuery = useQuery({ queryKey: queryKeys.cashRegister.current, queryFn: cashRegisterService.current })
   const summaryQuery = useQuery({
@@ -31,15 +36,15 @@ export function CashRegisterPage() {
   const openMutation = useMutation({
     mutationFn: cashRegisterService.open,
     onSuccess: async () => {
-      setFeedback('Turno iniciado. El módulo de ventas ya está habilitado.')
+      setFeedback({ message: 'Turno iniciado. El módulo de ventas ya está habilitado.', type: 'success' })
       await queryClient.invalidateQueries({ queryKey: queryKeys.cashRegister.current })
     },
-    onError: (error) => setFeedback(getErrorMessage(error)),
+    onError: (error) => setFeedback({ message: getErrorMessage(error), type: 'error' }),
   })
   const closeMutation = useMutation({
     mutationFn: cashRegisterService.close,
     onSuccess: () => logout(),
-    onError: (error) => setFeedback(getErrorMessage(error)),
+    onError: (error) => setFeedback({ message: getErrorMessage(error), type: 'error' }),
   })
 
   const session = currentQuery.data
@@ -53,7 +58,7 @@ export function CashRegisterPage() {
   return (
     <section className="cash-page">
       <PageHeader title="Caja" description="Apertura de turno, cobros y arqueo de cierre." />
-      {feedback ? <p className="cash-feedback">{feedback}</p> : null}
+      {feedback ? <p className={`cash-feedback cash-feedback--${feedback.type}`}>{feedback.message}</p> : null}
 
       {!session ? (
         <div className="cash-card cash-card--opening">
