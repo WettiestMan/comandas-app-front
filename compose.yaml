@@ -1,0 +1,16 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    environment:
+      # Bind-mounted fs events aren't always reliable on Docker Desktop for
+      # Mac; polling keeps HMR working reliably inside the container.
+      - VITE_DOCKER_DEV=true
+    # Vite reads .env itself from the bind-mounted project root; no need to
+    # duplicate VITE_* values here for development.
