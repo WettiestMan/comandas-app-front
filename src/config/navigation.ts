@@ -1,13 +1,11 @@
 import {
   ChartColumn,
-  ClipboardList,
   CookingPot,
   CreditCard,
   LayoutDashboard,
   Package,
   Receipt,
   Settings,
-  ShoppingBag,
   Table2,
   Users,
   BookOpen,

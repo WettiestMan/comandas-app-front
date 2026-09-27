@@ -4,10 +4,11 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PERMISSIONS } from '@/constants/permissions'
 import { InventoryPage } from '@/modules/inventory/pages/InventoryPage'
+import type * as InventoryServiceModule from '@/modules/inventory/services/inventory.service'
 import { useAuthStore } from '@/store/auth.store'
 
 vi.mock('@/modules/inventory/services/inventory.service', async () => {
-  const actual = await vi.importActual<typeof import('@/modules/inventory/services/inventory.service')>(
+  const actual = await vi.importActual<typeof InventoryServiceModule>(
     '@/modules/inventory/services/inventory.service',
   )
   return {
