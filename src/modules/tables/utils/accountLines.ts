@@ -9,7 +9,7 @@ export interface AccountAssignedLine {
 }
 
 function activeItem(item: OrderItem | undefined): item is OrderItem {
-  return Boolean(item) && item.status !== 'CANCELLED' && item.status !== 'REJECTED'
+  return item != undefined && item.status !== 'CANCELLED' && item.status !== 'REJECTED'
 }
 
 export function accountAssignedLines(

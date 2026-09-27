@@ -75,7 +75,7 @@ describe('PaymentPanel', () => {
     expect(screen.getByText(/M-05 · Cuenta General/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Confirmar pago/ }))
     expect(onSubmit).toHaveBeenCalledTimes(1)
-    const [lines, key] = onSubmit.mock.calls[0]
+    const [lines, key] = onSubmit.mock.calls[0]!
     expect(lines[0].amount).toBe(36)
     expect(typeof key).toBe('string')
   })
