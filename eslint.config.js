@@ -26,6 +26,7 @@ export default defineConfig([
         'error',
         { prefer: 'type-imports', fixStyle: 'separate-type-imports' },
       ],
+      '@/no-unexpected-multiline': 'error',
     },
   },
   {

@@ -69,7 +69,8 @@ describe('passGrouping', () => {
     expect(order.preparedQty).toBe(2)
     expect(order.quantity).toBe(3)
     expect(passProgressLabel(order)).toBe('En preparación · 2/3 preparadas')
-    expect(passItemLines(order.items[0], order)[0].text).toContain('Esperando al resto')
+    expect(order.items[0]).toBeDefined();
+    expect(passItemLines(order.items[0]!, order)[0]?.text).toContain('Esperando al resto')
   })
 
   it('enables joint confirm when the whole order is prepared', () => {
@@ -91,9 +92,10 @@ describe('passGrouping', () => {
       'active',
     )
     expect(tables).toHaveLength(1)
-    expect(tables[0].activeOrderCount).toBe(2)
-    expect(tables[0].orders.map((row) => row.serviceMode)).toEqual(['COORDINATED', 'AS_READY'])
-    expect(tables[0].orders[1].toServeQty).toBe(1)
+    expect(tables[0]!.activeOrderCount).toBe(2)
+    expect(tables[0]!.orders.map((row) => row.serviceMode)).toEqual(['COORDINATED', 'AS_READY'])
+    expect(tables[0]!.orders[1]).toBeDefined()
+    expect(tables[0]!.orders[1]!.toServeQty).toBe(1)
   })
 
   it('does not wait for kitchen when every unit of the line is already delivered', () => {
