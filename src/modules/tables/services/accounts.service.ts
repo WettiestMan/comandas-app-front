@@ -6,7 +6,7 @@ import { mapAccount } from '@/modules/tables/services/tables.mapper'
 import type { ApiResponse } from '@/types/api.types'
 import type { Account, CreateAccountPayload, SplitAccountPayload } from '@/modules/tables/types'
 
-async function sendJson<T>(method: 'post' | 'put' | 'patch', url: string, body?: unknown): Promise<T> {
+async function sendJson<T>(method: 'post' | 'put' | 'patch' | 'delete', url: string, body?: unknown): Promise<T> {
   const { data } = await httpClient.request<ApiResponse<T>>({ method, url, data: body })
   return data.data
 }
@@ -72,6 +72,11 @@ export const accountsService = {
       : sendJson<unknown>('post', `${API_ENDPOINTS.accounts}/${payload.sourceAccountId}/split`, toSplitDto(payload)).then(
           (data) => (Array.isArray(data) ? data.map(mapAccount) : []),
         ),
+
+  discard: (accountId: string): Promise<Account> =>
+    env.useMocks
+      ? tablesMockRepository.discardAccount(accountId)
+      : sendJson('delete', `${API_ENDPOINTS.accounts}/${accountId}`).then(mapAccount),
 
   moveItem: (payload: MoveOrderItemPayload): Promise<void> => {
     const quantity = payload.quantity

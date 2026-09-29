@@ -82,7 +82,7 @@ describe('PaymentPanel', () => {
   })
 
   it('shows the backend rejection instead of a generic pending-charge message', async () => {
-    const { user, onSubmit } = renderPanel(
+    const { user } = renderPanel(
       vi.fn().mockRejectedValue(new AppOperationError('Debe abrir caja para poder registrar ventas.')),
     )
     await user.click(screen.getByRole('button', { name: /Revisar pago/ }))

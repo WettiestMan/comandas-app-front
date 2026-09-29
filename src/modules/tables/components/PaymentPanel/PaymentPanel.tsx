@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Button, Input, Modal, Select } from '@/design-system'
 import type {
   Account,
@@ -40,6 +40,7 @@ interface PaymentPanelProps {
   currencySymbol: string
   loading?: boolean
   error?: string | null
+  receipt?: ReactNode
   onSubmit: (lines: PaymentLinePayload[], idempotencyKey: string) => Promise<void>
 }
 
@@ -58,6 +59,7 @@ export function PaymentPanel({
   currencySymbol,
   loading,
   error,
+  receipt,
   onSubmit,
 }: PaymentPanelProps) {
   const [lines, setLines] = useState<PaymentDraftLine[]>(() => [
@@ -78,14 +80,6 @@ export function PaymentPanel({
   const reviewLabel = isPartial ? 'Revisar abono' : 'Revisar pago'
   const confirmLabel = isPartial ? 'Confirmar abono' : 'Confirmar pago'
   const canCharge = account.pendingBalance > 0 && methods.length > 0
-
-  useEffect(() => {
-    if (!reviewOpen) return
-    if (account.pendingBalance <= 0) {
-      setReviewOpen(false)
-      setReviewKey(null)
-    }
-  }, [account.pendingBalance, reviewOpen])
 
   function updateLine(key: string, patch: Partial<PaymentDraftLine>) {
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)))
@@ -119,11 +113,14 @@ export function PaymentPanel({
   if (!canCharge) {
     return (
       <div className="tables-pay">
-        <section className="tables-pay-card">
-          <h2 className="tables-pay-card__title">¿Cómo paga el cliente?</h2>
-          <p className="tables-pay-card__hint">Esta cuenta no tiene saldo pendiente.</p>
-          {existing.length > 0 ? <PaymentHistory payments={existing} /> : null}
-        </section>
+        <div className="tables-pay__main">
+          <section className="tables-pay-card">
+            <h2 className="tables-pay-card__title">¿Cómo paga el cliente?</h2>
+            <p className="tables-pay-card__hint">Esta cuenta no tiene saldo pendiente.</p>
+            {existing.length > 0 ? <PaymentHistory payments={existing} /> : null}
+          </section>
+          {receipt}
+        </div>
         <PaymentSummary
           account={account}
           totals={totals}
@@ -271,6 +268,7 @@ export function PaymentPanel({
 
           {existing.length > 0 ? <PaymentHistory payments={existing} /> : null}
         </section>
+        {receipt}
       </div>
 
       <PaymentSummary
