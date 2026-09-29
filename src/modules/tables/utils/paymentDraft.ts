@@ -228,6 +228,14 @@ export function clearInflightPayment(accountId: string): void {
   sessionStorage.removeItem(`${INFLIGHT_PREFIX}${accountId}`)
 }
 
+/** Keep a draft only when the server may have registered the charge (timeout/5xx). */
+export function shouldKeepInflightPayment(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const response = 'response' in error ? (error as { response?: { status?: number } }).response : undefined
+  if (!response) return true
+  return typeof response.status === 'number' && response.status >= 500
+}
+
 export function newIdempotencyKey(): string {
   return `pay-${crypto.randomUUID()}`
 }

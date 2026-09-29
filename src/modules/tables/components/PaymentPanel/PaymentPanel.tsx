@@ -330,8 +330,9 @@ export function PaymentPanel({
           {totals.cashReceived > 0 ? (
             <p className="tables-pay-card__hint">Efectivo recibido: {moneyLabel(totals.cashReceived)}</p>
           ) : null}
-          {reviewError ? <p className="tables-feedback tables-feedback--error">{reviewError}</p> : null}
-          {error && reviewOpen ? <p className="tables-feedback tables-feedback--error">{error}</p> : null}
+          {reviewError || error ? (
+            <p className="tables-feedback tables-feedback--error">{reviewError || error}</p>
+          ) : null}
         </div>
       </Modal>
     </div>

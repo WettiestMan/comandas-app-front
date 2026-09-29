@@ -14,6 +14,7 @@ import {
   clearInflightPayment,
   readInflightPayment,
   saveInflightPayment,
+  shouldKeepInflightPayment,
 } from '@/modules/tables/utils/paymentDraft'
 import { sumMoney } from '@/modules/tables/utils/formatters'
 import { formatCurrency } from '@/utils/formatCurrency'
@@ -69,9 +70,11 @@ export function TablePaymentPage() {
     if (!accountId) return
     const inflight = readInflightPayment(accountId)
     if (!inflight) return
+    let cancelled = false
     void (async () => {
       try {
         const payments = await paymentsService.register(inflight)
+        if (cancelled) return
         clearInflightPayment(accountId)
         setLastPayments(payments)
         const applied = sumMoney(payments.map((payment) => payment.amount))
@@ -80,10 +83,17 @@ export function TablePaymentPage() {
           `Cobro recuperado: ${formatCurrency(applied)}.${change > 0 ? ` Vuelto: ${formatCurrency(change)}.` : ''} La mesa sigue abierta.`,
         )
         await invalidate()
-      } catch {
-        setError('Hay un cobro pendiente de confirmar. Revisa el saldo e inténtalo de nuevo.')
+      } catch (err) {
+        if (cancelled) return
+        if (!shouldKeepInflightPayment(err)) {
+          clearInflightPayment(accountId)
+        }
+        setError(getErrorMessage(err))
       }
     })()
+    return () => {
+      cancelled = true
+    }
   }, [accountId, invalidate])
 
   const badge = chargeBadge(account?.status ?? 'OPEN', account?.pendingBalance ?? 0)
@@ -172,6 +182,9 @@ export function TablePaymentPage() {
               )
               await invalidate()
             } catch (err) {
+              if (!shouldKeepInflightPayment(err)) {
+                clearInflightPayment(account.id)
+              }
               setError(getErrorMessage(err))
               throw err
             }
