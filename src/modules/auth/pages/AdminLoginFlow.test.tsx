@@ -31,6 +31,9 @@ vi.mock('@/modules/auth/services/auth.service', () => ({
         defaultRoute: '/dashboard',
       },
     })),
+    refreshToken: vi.fn(async () => {
+      throw new Error('No refresh cookie')
+    }),
     logout: vi.fn(async () => undefined),
     me: vi.fn(),
     forgotPassword: vi.fn(),

@@ -48,10 +48,10 @@ export function attachInterceptors(client: AxiosInstance): void {
             original.headers.Authorization = `Bearer ${token}`
             return client.request(original)
           } catch {
-            await clearSessionHelper()
+            clearSessionHelper()
           }
         } else {
-          await clearSessionHelper()
+          clearSessionHelper()
         }
       }
 
@@ -68,7 +68,6 @@ export function attachInterceptors(client: AxiosInstance): void {
   )
 }
 
-async function clearSessionHelper(): Promise<void> {
+function clearSessionHelper(): void {
   useAuthStore.getState().clearSession()
-  await navigateImperatively(ROUTES.login)
 }

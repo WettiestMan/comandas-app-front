@@ -7,9 +7,9 @@ import { sessionStorageService } from '@/services/storage/storage.service'
 import { useAuthStore } from '@/store/auth.store'
 
 /**
- * Runs once on app start: validates an existing access token with GET /auth/me,
- * or uses the refresh cookie to obtain a new token when none is present.
- * `AuthGuard` shows a spinner while `isBootstrapping`.
+ * Runs once on app start: validates an existing access token with GET /auth/me.
+ * Cookie refresh is handled separately by the login page so other public pages
+ * remain available without waiting for authentication.
  */
 export function useSessionBootstrap(): void {
   const isBootstrapping = useAuthStore((state) => state.isBootstrapping)
@@ -20,29 +20,31 @@ export function useSessionBootstrap(): void {
 
   const { data, error, isFetched } = useQuery({
     queryKey: queryKeys.auth.me,
-    queryFn: async () => {
-      if (hasToken) {
-        return { session: await authService.me(), token: undefined }
-      }
-
-      const { session, token } = await authService.refreshToken()
-      return { session, token }
-    },
-    enabled: isBootstrapping,
+    queryFn: authService.me,
+    enabled: hasToken && isBootstrapping,
     retry: false,
   })
 
   useEffect(() => {
-    if (!isBootstrapping || !isFetched) {
+    if (!isBootstrapping) {
+      return
+    }
+
+    if (!hasToken) {
+      finishBootstrap()
+      return
+    }
+
+    if (!isFetched) {
       return
     }
 
     if (data) {
-      setSession(data.session, data.token)
+      setSession(data)
     } else if (error) {
       clearSession()
     }
 
     finishBootstrap()
-  }, [isBootstrapping, isFetched, data, error, setSession, clearSession, finishBootstrap])
+  }, [isBootstrapping, hasToken, isFetched, data, error, setSession, clearSession, finishBootstrap])
 }

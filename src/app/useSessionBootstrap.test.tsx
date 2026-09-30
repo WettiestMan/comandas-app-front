@@ -42,21 +42,33 @@ describe('useSessionBootstrap', () => {
     vi.clearAllMocks()
   })
 
-  it('restores a session from the refresh cookie when no access token exists', async () => {
-    vi.mocked(authService.refreshToken).mockResolvedValue({ session, token: 'fresh-token' })
+  it('finishes bootstrap without refreshing when no access token exists', async () => {
 
     renderHook(() => useSessionBootstrap(), { wrapper: createWrapper() })
 
     await waitFor(() => expect(useAuthStore.getState().isBootstrapping).toBe(false))
 
-    expect(authService.refreshToken).toHaveBeenCalledOnce()
+    expect(authService.refreshToken).not.toHaveBeenCalled()
     expect(authService.me).not.toHaveBeenCalled()
-    expect(useAuthStore.getState().isAuthenticated).toBe(true)
-    expect(sessionStorage.getItem(STORAGE_KEYS.accessToken)).toBe('fresh-token')
+    expect(useAuthStore.getState().isAuthenticated).toBe(false)
   })
 
-  it('finishes bootstrap unauthenticated when refresh fails', async () => {
-    vi.mocked(authService.refreshToken).mockRejectedValue(new Error('Refresh failed'))
+  it('validates an existing access token with /auth/me', async () => {
+    sessionStorage.setItem(STORAGE_KEYS.accessToken, 'existing-token')
+    vi.mocked(authService.me).mockResolvedValue(session)
+
+    renderHook(() => useSessionBootstrap(), { wrapper: createWrapper() })
+
+    await waitFor(() => expect(useAuthStore.getState().isBootstrapping).toBe(false))
+
+    expect(authService.me).toHaveBeenCalledOnce()
+    expect(authService.refreshToken).not.toHaveBeenCalled()
+    expect(useAuthStore.getState().isAuthenticated).toBe(true)
+  })
+
+  it('clears an invalid access token when /auth/me fails', async () => {
+    sessionStorage.setItem(STORAGE_KEYS.accessToken, 'invalid-token')
+    vi.mocked(authService.me).mockRejectedValue(new Error('Session expired'))
 
     renderHook(() => useSessionBootstrap(), { wrapper: createWrapper() })
 
