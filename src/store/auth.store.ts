@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { Permission } from '@/constants/permissions'
 import type { RoleCode } from '@/constants/roles'
 import { STORAGE_KEYS } from '@/constants/storageKeys'
-import { storageService } from '@/services/storage/storage.service'
+import { localStorageService, sessionStorageService } from '@/services/storage/storage.service'
 import type { AuthSession, AuthUser, Branch, Restaurant, Role } from '@/types/auth.types'
 
 interface AuthState {
@@ -14,9 +14,8 @@ interface AuthState {
   defaultRoute: string | null
   isAuthenticated: boolean
   /**
-   * True while the app is verifying an existing token against GET /auth/me
-   * on first load. Guards must wait for this before redirecting to /login,
-   * otherwise a hard refresh would always bounce an authenticated user.
+    * True while the app restores a session from an access token or refresh
+    * cookie on first load. Guards wait before redirecting to /login.
    */
   isBootstrapping: boolean
   setSession: (session: AuthSession, token?: string) => void
@@ -30,15 +29,12 @@ interface AuthState {
 }
 
 /**
- * Token storage decision (Phase 2): the access token is kept in localStorage
- * under STORAGE_KEYS.accessToken so it survives full page reloads and is easy
- * to attach to Axios requests via the request interceptor. It is NOT the most
- * secure option (vulnerable to XSS) but keeps the frontend backend-agnostic
- * for now. If Laravel later issues an HttpOnly cookie session instead, only
- * `interceptors.ts` (drop the Authorization header, add `withCredentials`)
- * and this store (drop the token read/write) need to change — no other
- * module references localStorage directly.
+ * The access token is kept in sessionStorage so it is cleared when the browser
+ * tab session ends. The refresh cookie is managed by Laravel; auth-service
+ * requests opt into cookies with `withCredentials`.
  */
+localStorageService.removeItem(STORAGE_KEYS.accessToken)
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   roles: [],
@@ -47,11 +43,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   branch: null,
   defaultRoute: null,
   isAuthenticated: false,
-  isBootstrapping: Boolean(storageService.getItem(STORAGE_KEYS.accessToken)),
+  isBootstrapping: true,
 
   setSession: (session, token) => {
     if (token) {
-      storageService.setItem(STORAGE_KEYS.accessToken, token)
+      localStorageService.removeItem(STORAGE_KEYS.accessToken)
+      sessionStorageService.setItem(STORAGE_KEYS.accessToken, token)
     }
 
     set({
@@ -62,13 +59,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       branch: session.branch,
       defaultRoute: session.defaultRoute,
       isAuthenticated: true,
+      isBootstrapping: false,
     })
   },
 
   clearSession: () => {
-    storageService.removeItem(STORAGE_KEYS.accessToken)
-    storageService.removeItem(STORAGE_KEYS.refreshToken)
-    storageService.removeItem(STORAGE_KEYS.user)
+    localStorageService.removeItem(STORAGE_KEYS.accessToken)
+    sessionStorageService.removeItem(STORAGE_KEYS.accessToken)
+    localStorageService.removeItem(STORAGE_KEYS.refreshToken)
+    localStorageService.removeItem(STORAGE_KEYS.user)
 
     set({
       user: null,
@@ -78,6 +77,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       branch: null,
       defaultRoute: null,
       isAuthenticated: false,
+      isBootstrapping: false,
     })
   },
 
