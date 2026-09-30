@@ -3,7 +3,6 @@ import { Button, Input, Select } from '@/design-system'
 import type { Account, OrderItem, SplitStrategy } from '@/modules/tables/types'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { money } from '@/modules/tables/utils/formatters'
-import { newAccountProductIds } from '@/modules/tables/utils/splitAccount'
 
 interface SplitAccountPanelProps {
   accounts: Account[]
@@ -33,7 +32,8 @@ export function SplitAccountPanel({
   onSplitEqual,
 }: SplitAccountPanelProps) {
   const [strategy, setStrategy] = useState<SplitStrategy>('BY_PRODUCTS')
-  const [stayItemIds, setStayItemIds] = useState<string[]>([])
+  const [bucketA, setBucketA] = useState<string[]>([])
+  const [bucketB, setBucketB] = useState<string[]>([])
   const [newName, setNewName] = useState('Cuenta 2')
   const [amount, setAmount] = useState(0)
   const [parts, setParts] = useState(2)
@@ -43,6 +43,7 @@ export function SplitAccountPanel({
     () => items.filter((item) => item.accountId === sourceAccountId && item.status !== 'CANCELLED' && item.status !== 'DRAFT'),
     [items, sourceAccountId],
   )
+  const unassigned = sourceItems.filter((item) => !bucketA.includes(item.id) && !bucketB.includes(item.id))
 
   function onDragStart(event: DragEvent<HTMLElement>, itemId: string) {
     event.dataTransfer.setData('text/plain', itemId)
@@ -56,20 +57,14 @@ export function SplitAccountPanel({
       if (!itemId) {
         return
       }
+      setBucketA((current) => current.filter((id) => id !== itemId))
+      setBucketB((current) => current.filter((id) => id !== itemId))
       if (bucket === 'A') {
-        setStayItemIds((current) => (current.includes(itemId) ? current : [...current, itemId]))
+        setBucketA((current) => [...current, itemId])
       } else {
-        setStayItemIds((current) => current.filter((id) => id !== itemId))
+        setBucketB((current) => [...current, itemId])
       }
     }
-  }
-
-  function discardDraft() {
-    setStayItemIds([])
-    setNewName('Cuenta 2')
-    setAmount(0)
-    setParts(2)
-    setOver(null)
   }
 
   return (
@@ -106,8 +101,7 @@ export function SplitAccountPanel({
         <div className="tables-split" style={{ marginTop: '1rem' }}>
           <section>
             <h3 className="tables-panel__title">Productos de la cuenta</h3>
-            <p className="tables-card__meta">Arrastra aquí para revisar; todo producto que no marques como “Se queda” pasará a la nueva cuenta.</p>
-            {sourceItems.map((item) => (
+            {unassigned.map((item) => (
               <article
                 key={item.id}
                 className="tables-command"
@@ -129,7 +123,7 @@ export function SplitAccountPanel({
           >
             <h3 className="tables-panel__title">Se quedan aquí</h3>
             {sourceItems
-              .filter((item) => stayItemIds.includes(item.id))
+              .filter((item) => bucketA.includes(item.id))
               .map((item) => (
                 <p key={item.id}>
                   {item.quantity}× {item.productName}
@@ -148,7 +142,7 @@ export function SplitAccountPanel({
             <h3 className="tables-panel__title">Nueva cuenta</h3>
             <Input label="Nombre" value={newName} onChange={(event) => setNewName(event.target.value)} />
             {sourceItems
-              .filter((item) => !stayItemIds.includes(item.id))
+              .filter((item) => bucketB.includes(item.id))
               .map((item) => (
                 <p key={item.id}>
                   {item.quantity}× {item.productName}
@@ -184,19 +178,18 @@ export function SplitAccountPanel({
         </div>
       ) : null}
 
-      <div className="tables-split__actions">
+      <div style={{ marginTop: '1.25rem' }}>
         <Button
           loading={loading}
           onClick={() => {
             if (strategy === 'BY_PRODUCTS') {
-              const movingItemIds = newAccountProductIds(sourceItems.map((item) => item.id), stayItemIds)
               void onSplitProducts({
                 sourceAccountId,
                 targets: [
                   {
                     name: newName,
                     dinerCount: 1,
-                    allocations: movingItemIds.map((orderItemId) => ({ orderItemId })),
+                    allocations: bucketB.map((orderItemId) => ({ orderItemId })),
                   },
                 ],
               })
@@ -213,9 +206,6 @@ export function SplitAccountPanel({
           }}
         >
           Aplicar división
-        </Button>
-        <Button variant="secondary" disabled={loading} onClick={discardDraft}>
-          Descartar cambios
         </Button>
       </div>
       <p className="tables-card__meta" style={{ marginTop: '0.75rem' }}>

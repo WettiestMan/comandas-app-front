@@ -12,7 +12,6 @@ export const queryKeys = {
     waiters: ['tables', 'waiters'] as const,
     catalog: ['tables', 'catalog'] as const,
     paymentMethods: ['tables', 'payment-methods'] as const,
-    receipt: (accountId: string) => ['tables', 'receipt', accountId] as const,
   },
   orders: {
     all: ['orders'] as const,
