@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Button, EmptyState, Spinner } from '@/design-system'
+import { Button, ConfirmDialog, EmptyState, Spinner } from '@/design-system'
 import { PERMISSIONS } from '@/constants/permissions'
 import { queryKeys } from '@/constants/queryKeys'
 import { ROUTES, tableCatalogPath, tablePaymentPath, tableSplitPath } from '@/constants/routes'
@@ -24,7 +24,7 @@ import { kitchenService } from '@/modules/kitchen/services/kitchen.service'
 import { tablesService } from '@/modules/tables/services/tables.service'
 import { settingsService } from '@/modules/settings/services/settings.service'
 import { useTablesUiStore } from '@/modules/tables/store/tables.ui.store'
-import type { OrderItem, PreBill } from '@/modules/tables/types'
+import type { Account, OrderItem, PreBill } from '@/modules/tables/types'
 import { formatDuration } from '@/modules/tables/utils/formatters'
 import { moveAmountForQuantity, sourceAllocationForItem } from '@/modules/tables/utils/accountLines'
 import { useAuth } from '@/hooks/useAuth'
@@ -48,6 +48,7 @@ export function TableServicePage() {
   const [preBill, setPreBill] = useState<PreBill | null>(null)
   const [cancelItem, setCancelItem] = useState<OrderItem | null>(null)
   const [moveItem, setMoveItem] = useState<OrderItem | null>(null)
+  const [discardAccount, setDiscardAccount] = useState<Account | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const snapshot = serviceQuery.data
@@ -101,6 +102,15 @@ export function TableServicePage() {
     },
   })
 
+  const discardAccountMutation = useMutation({
+    mutationFn: accountsService.discard,
+    onSuccess: async (generalAccount) => {
+      setSelectedAccountId(generalAccount.id)
+      setDiscardAccount(null)
+      await invalidate()
+    },
+  })
+
   const serveMutation = useMutation({
     mutationFn: (item: OrderItem) => ordersService.markItemServed(item.id, item.toServeQty || undefined),
     onSuccess: () => invalidate(),
@@ -127,7 +137,8 @@ export function TableServicePage() {
     moveMutation.isPending ||
     serveMutation.isPending ||
     preBillMutation.isPending ||
-    createAccountMutation.isPending
+    createAccountMutation.isPending ||
+    discardAccountMutation.isPending
 
   if (serviceQuery.isLoading) {
     return (
@@ -233,6 +244,11 @@ export function TableServicePage() {
               }}
               onSplit={() => void navigate(tableSplitPath(table.id))}
               onCharge={() => void navigate(tablePaymentPath(table.id))}
+              onDiscardAccount={() => {
+                if (selectedAccount && !selectedAccount.isGeneral) {
+                  setDiscardAccount(selectedAccount)
+                }
+              }}
               onCloseTable={() => setCloseOpen(true)}
             />
           </aside>
@@ -336,6 +352,23 @@ export function TableServicePage() {
               setError(getErrorMessage(err))
               setCloseOpen(false)
             })
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(discardAccount)}
+        title="Descartar cuenta"
+        description={discardAccount ? `Los productos de ${discardAccount.name} volverán a la cuenta general. Esta acción solo está disponible si la cuenta no tiene pagos.` : undefined}
+        confirmLabel="Descartar cuenta"
+        destructive
+        isLoading={discardAccountMutation.isPending}
+        onCancel={() => setDiscardAccount(null)}
+        onConfirm={() => {
+          if (!discardAccount) return
+          void discardAccountMutation.mutateAsync(discardAccount.id).catch((err) => {
+            setError(getErrorMessage(err))
+            setDiscardAccount(null)
+          })
         }}
       />
     </section>

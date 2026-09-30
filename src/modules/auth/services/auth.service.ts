@@ -36,17 +36,19 @@ export const authService = {
       email: credentials.email,
       password: credentials.password,
       remember: credentials.remember,
-    })
+    }, { withCredentials: true })
 
     return { session: mapSession(data.data), token: data.data.token }
   },
 
   async logout(): Promise<void> {
-    await httpClient.post(API_ENDPOINTS.auth.logout)
+    await httpClient.post(API_ENDPOINTS.auth.logout, undefined, { withCredentials: true })
   },
 
   async me(): Promise<AuthSession> {
-    const { data } = await httpClient.get<ApiResponse<MeResponseDto>>(API_ENDPOINTS.auth.me)
+    const { data } = await httpClient.get<ApiResponse<MeResponseDto>>(API_ENDPOINTS.auth.me, {
+      withCredentials: true,
+    })
     return mapSession(data.data)
   },
 
@@ -54,6 +56,7 @@ export const authService = {
     const { data } = await httpClient.post<ApiResponse<unknown>>(
       API_ENDPOINTS.auth.forgotPassword,
       payload,
+      { withCredentials: true },
     )
     return data.message ?? DEFAULT_FORGOT_PASSWORD_MESSAGE
   },
@@ -62,6 +65,7 @@ export const authService = {
     const { data } = await httpClient.post<ApiResponse<unknown>>(
       API_ENDPOINTS.auth.resetPassword,
       payload,
+      { withCredentials: true },
     )
     return data.message ?? DEFAULT_RESET_PASSWORD_MESSAGE
   },
@@ -69,6 +73,8 @@ export const authService = {
   async refreshToken(): Promise<LoginResult> {
     const { data } = await httpClient.post<ApiResponse<LoginResponseDto>>(
       API_ENDPOINTS.auth.refreshToken,
+      undefined,
+      { withCredentials: true },
     );
     return { session: mapSession(data.data), token: data.data.token };
   }
