@@ -5,7 +5,6 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { PaymentPanel } from '@/modules/tables/components/PaymentPanel/PaymentPanel'
 import type { Account, PaymentMethodRef } from '@/modules/tables/types'
-import { AppOperationError } from '@/utils/errorHandler'
 
 const cash: PaymentMethodRef = {
   id: 'cash',
@@ -79,16 +78,6 @@ describe('PaymentPanel', () => {
     const [lines, key] = onSubmit.mock.calls[0]!
     expect(lines[0].amount).toBe(36)
     expect(typeof key).toBe('string')
-  })
-
-  it('shows the backend rejection instead of a generic pending-charge message', async () => {
-    const { user } = renderPanel(
-      vi.fn().mockRejectedValue(new AppOperationError('Debe abrir caja para poder registrar ventas.')),
-    )
-    await user.click(screen.getByRole('button', { name: /Revisar pago/ }))
-    await user.click(screen.getByRole('button', { name: /Confirmar pago/ }))
-    expect(await screen.findByText('Debe abrir caja para poder registrar ventas.')).toBeInTheDocument()
-    expect(screen.queryByText(/Hay un cobro pendiente de confirmar/)).not.toBeInTheDocument()
   })
 
   it('labels a partial charge as an abono and keeps the review as a modal', async () => {

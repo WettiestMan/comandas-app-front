@@ -16,7 +16,6 @@ interface OrderSummaryProps {
   onPreBill: () => void
   onSplit: () => void
   onCharge: () => void
-  onDiscardAccount: () => void
   onCloseTable: () => void
   canCloseTable: boolean
 }
@@ -32,7 +31,6 @@ export function OrderSummary({
   onPreBill,
   onSplit,
   onCharge,
-  onDiscardAccount,
   onCloseTable,
   canCloseTable,
 }: OrderSummaryProps) {
@@ -107,13 +105,6 @@ export function OrderSummary({
                 Dividir cuenta
               </Button>
             </Can>
-            {!account.isGeneral ? (
-              <Can permission={PERMISSIONS.CUENTAS_GESTIONAR}>
-                <Button variant="danger" onClick={onDiscardAccount} disabled={busy || account.status === 'PAID'}>
-                  Descartar cuenta
-                </Button>
-              </Can>
-            ) : null}
             <Can permission={PERMISSIONS.MESAS_SESION}>
               <Button variant="secondary" onClick={onCloseTable} disabled={busy || !canCloseTable}>
                 Cerrar y liberar mesa

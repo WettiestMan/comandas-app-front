@@ -903,13 +903,6 @@
   gap: var(--space-lg);
 }
 
-.tables-split__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  margin-top: 1.25rem;
-}
-
 .tables-drop {
   min-height: 14rem;
   border: 1px dashed var(--color-border);
@@ -1237,13 +1230,6 @@
   grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 22rem);
   gap: var(--space-xl);
   align-items: start;
-}
-
-.tables-pay__main {
-  min-width: 0;
-  display: grid;
-  gap: var(--space-lg);
-  align-content: start;
 }
 
 .tables-pay-card,
