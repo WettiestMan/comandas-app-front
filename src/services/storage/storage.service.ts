@@ -1,44 +1,54 @@
 import type { StorageKey } from '@/constants/storageKeys'
 
-export const storageService = {
-  getItem(key: StorageKey): string | null {
-    try {
-      return localStorage.getItem(key)
-    } catch {
-      return null
-    }
-  },
+function createStorageService(storageType: 'local' | 'session') {
+  const getStorage = (): Storage =>
+    storageType === 'local' ? globalThis.localStorage : globalThis.sessionStorage
 
-  setItem(key: StorageKey, value: string): void {
-    try {
-      localStorage.setItem(key, value)
-    } catch {
-      // Ignore quota / private mode errors in Phase 1.
-    }
-  },
+  const service = {
+    getItem(key: StorageKey): string | null {
+      try {
+        return getStorage().getItem(key)
+      } catch {
+        return null
+      }
+    },
 
-  removeItem(key: StorageKey): void {
-    try {
-      localStorage.removeItem(key)
-    } catch {
-      // Ignore storage access errors.
-    }
-  },
+    setItem(key: StorageKey, value: string): void {
+      try {
+        getStorage().setItem(key, value)
+      } catch {
+        // Ignore quota / private mode errors.
+      }
+    },
 
-  getJSON<T>(key: StorageKey): T | null {
-    const raw = this.getItem(key)
-    if (!raw) {
-      return null
-    }
+    removeItem(key: StorageKey): void {
+      try {
+        getStorage().removeItem(key)
+      } catch {
+        // Ignore storage access errors.
+      }
+    },
 
-    try {
-      return JSON.parse(raw) as T
-    } catch {
-      return null
-    }
-  },
+    getJSON<T>(key: StorageKey): T | null {
+      const raw = service.getItem(key)
+      if (!raw) {
+        return null
+      }
 
-  setJSON(key: StorageKey, value: unknown): void {
-    this.setItem(key, JSON.stringify(value))
-  },
+      try {
+        return JSON.parse(raw) as T
+      } catch {
+        return null
+      }
+    },
+
+    setJSON(key: StorageKey, value: unknown): void {
+      service.setItem(key, JSON.stringify(value))
+    },
+  }
+
+  return service
 }
+
+export const localStorageService = createStorageService('local')
+export const sessionStorageService = createStorageService('session')

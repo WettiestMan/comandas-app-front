@@ -1,7 +1,7 @@
 import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios'
 import { ROUTES } from '@/constants/routes'
 import { STORAGE_KEYS } from '@/constants/storageKeys'
-import { storageService } from '@/services/storage/storage.service'
+import { sessionStorageService } from '@/services/storage/storage.service'
 import { useAuthStore } from '@/store/auth.store'
 import { authService } from '@/modules/auth/services/auth.service'
 
@@ -17,7 +17,7 @@ async function navigateImperatively(path: string): Promise<void> {
 
 export function attachInterceptors(client: AxiosInstance): void {
   client.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-    const token = storageService.getItem(STORAGE_KEYS.accessToken)
+    const token = sessionStorageService.getItem(STORAGE_KEYS.accessToken)
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
@@ -43,15 +43,15 @@ export function attachInterceptors(client: AxiosInstance): void {
 
           try {
             const { token } = await authService.refreshToken()
-            storageService.setItem(STORAGE_KEYS.accessToken, token)
+            sessionStorageService.setItem(STORAGE_KEYS.accessToken, token)
 
             original.headers.Authorization = `Bearer ${token}`
             return client.request(original)
           } catch {
-            await clearSessionHelper()
+            clearSessionHelper()
           }
         } else {
-          await clearSessionHelper()
+          clearSessionHelper()
         }
       }
 
@@ -68,7 +68,6 @@ export function attachInterceptors(client: AxiosInstance): void {
   )
 }
 
-async function clearSessionHelper(): Promise<void> {
+function clearSessionHelper(): void {
   useAuthStore.getState().clearSession()
-  await navigateImperatively(ROUTES.login)
 }

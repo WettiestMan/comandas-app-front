@@ -31,6 +31,9 @@ vi.mock('@/modules/auth/services/auth.service', () => ({
         defaultRoute: '/dashboard',
       },
     })),
+    refreshToken: vi.fn(async () => {
+      throw new Error('No refresh cookie')
+    }),
     logout: vi.fn(async () => undefined),
     me: vi.fn(),
     forgotPassword: vi.fn(),
@@ -81,12 +84,12 @@ describe('Admin login flow (simulated, no backend)', () => {
     // Navbar greets the logged-in admin by first name once redirected to /dashboard.
     expect(await screen.findByText('¡Hola, Alejandro!')).toBeInTheDocument()
 
-    // Session was persisted in the store (and token in localStorage) as an ADMIN.
+    // Session was persisted in the store (and token in sessionStorage) as an ADMIN.
     const state = useAuthStore.getState()
     expect(state.isAuthenticated).toBe(true)
     expect(state.hasRole('ADMIN')).toBe(true)
     expect(state.hasPermission('reportes.ver')).toBe(true)
-    expect(localStorage.getItem(STORAGE_KEYS.accessToken)).toBe('fake-admin-token')
+    expect(sessionStorage.getItem(STORAGE_KEYS.accessToken)).toBe('fake-admin-token')
 
     // Sidebar renders every module because the ADMIN mock has all permissions.
     const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
