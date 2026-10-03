@@ -29,6 +29,7 @@ describe('LoginPage', () => {
   beforeEach(() => {
     queryClient.clear()
     useAuthStore.getState().clearSession()
+    useAuthStore.setState({ isBootstrapping: false })
     vi.mocked(authService.refreshToken).mockRejectedValue(new Error('No refresh cookie'))
   })
 
@@ -67,8 +68,8 @@ describe('LoginPage', () => {
     expect(await screen.findByText('Ingresa un correo válido')).toBeInTheDocument()
   })
 
-  it('refreshes a remembered session in the background and forwards to the dashboard', async () => {
-    vi.mocked(authService.refreshToken).mockResolvedValue({ session, token: 'refreshed-token' })
+  it('forwards an authenticated user to the dashboard', async () => {
+    useAuthStore.getState().setSession(session, 'existing-token')
 
     render(
       <AppProviders>
@@ -82,7 +83,7 @@ describe('LoginPage', () => {
     )
 
     expect(await screen.findByText('Dashboard after refresh')).toBeInTheDocument()
-    expect(authService.refreshToken).toHaveBeenCalledOnce()
-    expect(sessionStorage.getItem(STORAGE_KEYS.accessToken)).toBe('refreshed-token')
+    expect(authService.refreshToken).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem(STORAGE_KEYS.accessToken)).toBe('existing-token')
   })
 })

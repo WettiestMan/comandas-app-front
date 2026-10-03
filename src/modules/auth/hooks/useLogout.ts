@@ -8,6 +8,8 @@ import { useAuthStore } from '@/store/auth.store'
 import { useNotificationStore } from '@/store/notification.store'
 import { useRestaurantStore } from '@/store/restaurant.store'
 
+const logoutSignal = new BroadcastChannel('logout');
+
 /**
  * Centralized logout flow: calls the backend (best-effort), then clears every
  * piece of local/sensitive state regardless of whether the request succeeded,
@@ -20,6 +22,22 @@ export function useLogout() {
   const clearNotifications = useNotificationStore((state) => state.clear)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
+  const doLogout = () => {
+    clearSession()
+    clearRestaurantContext()
+    clearNotifications()
+    queryClient.clear()
+    websocketClient.disconnect()
+    setIsLoggingOut(false)
+    void navigate(ROUTES.login, { replace: true }) 
+  }
+
+  logoutSignal.onmessage = (event) => {
+    if (event.data === 'logout') {
+      doLogout()
+    }
+  }
+
   const logout = useCallback(() => {
     setIsLoggingOut(true)
 
@@ -30,13 +48,8 @@ export function useLogout() {
         // (network error, already-expired token, etc.).
       })
       .finally(() => {
-        clearSession()
-        clearRestaurantContext()
-        clearNotifications()
-        queryClient.clear()
-        websocketClient.disconnect()
-        setIsLoggingOut(false)
-        void navigate(ROUTES.login, { replace: true })
+        logoutSignal.postMessage('logout')
+        doLogout()
       })
   }, [clearSession, clearRestaurantContext, clearNotifications, navigate])
 

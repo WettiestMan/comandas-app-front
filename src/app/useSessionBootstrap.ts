@@ -7,9 +7,8 @@ import { sessionStorageService } from '@/services/storage/storage.service'
 import { useAuthStore } from '@/store/auth.store'
 
 /**
- * Runs once on app start: validates an existing access token with GET /auth/me.
- * Cookie refresh is handled separately by the login page so other public pages
- * remain available without waiting for authentication.
+ * Restores the session before protected routes decide whether to redirect.
+ * Tabs without an access token can still recover a session through the refresh cookie.
  */
 export function useSessionBootstrap(): void {
   const isBootstrapping = useAuthStore((state) => state.isBootstrapping)
@@ -19,9 +18,15 @@ export function useSessionBootstrap(): void {
   const hasToken = Boolean(sessionStorageService.getItem(STORAGE_KEYS.accessToken))
 
   const { data, error, isFetched } = useQuery({
-    queryKey: queryKeys.auth.me,
-    queryFn: authService.me,
-    enabled: hasToken && isBootstrapping,
+    queryKey: queryKeys.auth.bootstrap,
+    queryFn: async () => {
+      if (hasToken) {
+        return { session: await authService.me(), token: undefined }
+      }
+
+      return authService.refreshToken()
+    },
+    enabled: isBootstrapping,
     retry: false,
   })
 
@@ -30,21 +35,16 @@ export function useSessionBootstrap(): void {
       return
     }
 
-    if (!hasToken) {
-      finishBootstrap()
-      return
-    }
-
     if (!isFetched) {
       return
     }
 
     if (data) {
-      setSession(data)
+      setSession(data.session, data.token)
     } else if (error) {
       clearSession()
     }
 
     finishBootstrap()
-  }, [isBootstrapping, hasToken, isFetched, data, error, setSession, clearSession, finishBootstrap])
+  }, [isBootstrapping, isFetched, data, error, setSession, clearSession, finishBootstrap])
 }
