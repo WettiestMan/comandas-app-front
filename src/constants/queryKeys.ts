@@ -1,7 +1,7 @@
 export const queryKeys = {
   auth: {
     me: ['auth', 'me'] as const,
-    refreshOnLogin: ['auth', 'refresh-on-login'] as const,
+    bootstrap: ['auth', 'bootstrap'] as const,
   },
   dashboard: {
     summary: ['dashboard', 'summary'] as const,
