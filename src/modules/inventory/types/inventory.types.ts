@@ -76,10 +76,18 @@ export interface KardexPage extends InventoryPage<KardexRow> {
   openingBalance: { quantity: number; asOf: string; ingredientId: string | null } | null
 }
 
+export type ReceiptOrigin = 'PURCHASE' | 'REPLENISHMENT'
+
 export interface InventoryMeta {
   categories: string[]
   reasons: { value: string; label: string }[]
   wasteReasons: { id: string; code: string; name: string; requiresNote: boolean }[]
+  adjustmentReasons: { id: string; code: string; name: string }[]
+  suppliers: { id: string; name: string }[]
+  receiptOrigins: { value: ReceiptOrigin; label: string }[]
+  tracksLots: boolean
+  supportsAttachments: boolean
+  businessDate: string
   ingredients: { id: string; code: string; name: string; unit: string; stockCurrent: number; averageCost: number }[]
   consumptionSources: ConsumptionSource[]
   allowNegativeStock: boolean
@@ -133,5 +141,28 @@ export interface RegisterWastePayload {
 
 export interface ReverseMovementPayload {
   notes: string
+  idempotencyKey: string
+}
+
+export interface RegisterReceiptPayload {
+  occurredOn: string
+  ingredientId: string
+  origin: ReceiptOrigin
+  supplierId: string
+  documentReference: string
+  quantity: number
+  unitCost: number
+  notes?: string
+  idempotencyKey: string
+}
+
+export interface RegisterAdjustmentPayload {
+  occurredOn: string
+  ingredientId: string
+  expectedStock: number
+  countedQuantity: number
+  adjustmentReasonId: string
+  documentReference: string
+  justification: string
   idempotencyKey: string
 }

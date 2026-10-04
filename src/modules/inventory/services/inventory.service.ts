@@ -10,6 +10,8 @@ import type {
   KardexFilters,
   KardexPage,
   KardexRow,
+  RegisterAdjustmentPayload,
+  RegisterReceiptPayload,
   RegisterWastePayload,
   ReverseMovementPayload,
   StockFilters,
@@ -126,6 +128,22 @@ function mapMeta(dto: unknown): InventoryMeta {
       name: pickString(item, 'name'),
       requiresNote: pickBool(item, 'requires_note') || pickBool(item, 'requiresNote'),
     })),
+    adjustmentReasons: asRecordList(row.adjustment_reasons ?? row.adjustmentReasons).map((item) => ({
+      id: pickString(item, 'id'),
+      code: pickString(item, 'code'),
+      name: pickString(item, 'name'),
+    })),
+    suppliers: asRecordList(row.suppliers).map((item) => ({
+      id: pickString(item, 'id'),
+      name: pickString(item, 'name'),
+    })),
+    receiptOrigins: asRecordList(row.receipt_origins ?? row.receiptOrigins).map((item) => ({
+      value: pickString(item, 'value') === 'REPLENISHMENT' ? 'REPLENISHMENT' : 'PURCHASE',
+      label: pickString(item, 'label') || pickString(item, 'value'),
+    })),
+    tracksLots: pickBool(row, 'tracks_lots') || pickBool(row, 'tracksLots'),
+    supportsAttachments: pickBool(row, 'supports_attachments') || pickBool(row, 'supportsAttachments'),
+    businessDate: pickString(row, 'business_date', 'businessDate'),
     ingredients: asRecordList(row.ingredients).map((item) => ({
       id: pickString(item, 'id'),
       code: pickString(item, 'code'),
@@ -226,6 +244,33 @@ const apiRepository = {
     })
     return mapKardex(asRecord(data.data))
   },
+  async registerReceipt(payload: RegisterReceiptPayload): Promise<KardexRow> {
+    const { data } = await httpClient.post<ApiResponse<Record<string, unknown>>>(API_ENDPOINTS.inventoryReceipts, {
+      occurred_on: payload.occurredOn,
+      ingredient_id: payload.ingredientId,
+      origin: payload.origin,
+      supplier_id: payload.supplierId,
+      document_reference: payload.documentReference,
+      quantity: payload.quantity,
+      unit_cost: payload.unitCost,
+      notes: payload.notes,
+      idempotency_key: payload.idempotencyKey,
+    })
+    return mapKardex(asRecord(data.data))
+  },
+  async registerAdjustment(payload: RegisterAdjustmentPayload): Promise<KardexRow> {
+    const { data } = await httpClient.post<ApiResponse<Record<string, unknown>>>(API_ENDPOINTS.inventoryAdjustments, {
+      occurred_on: payload.occurredOn,
+      ingredient_id: payload.ingredientId,
+      expected_stock: payload.expectedStock,
+      counted_quantity: payload.countedQuantity,
+      adjustment_reason_id: payload.adjustmentReasonId,
+      document_reference: payload.documentReference,
+      justification: payload.justification,
+      idempotency_key: payload.idempotencyKey,
+    })
+    return mapKardex(asRecord(data.data))
+  },
 }
 
 type InventoryRepository = typeof apiRepository
@@ -243,13 +288,32 @@ const mockRepository: InventoryRepository = {
     return { items: [], total: 0, page: 1, pageSize: 20, totalPages: 1 }
   },
   async meta() {
-    return { categories: [], reasons: [], wasteReasons: [], ingredients: [], consumptionSources: [], allowNegativeStock: false }
+    return {
+      categories: [],
+      reasons: [],
+      wasteReasons: [],
+      adjustmentReasons: [],
+      suppliers: [],
+      receiptOrigins: [],
+      tracksLots: false,
+      supportsAttachments: false,
+      businessDate: '',
+      ingredients: [],
+      consumptionSources: [],
+      allowNegativeStock: false,
+    }
   },
   async registerWaste() {
     throw new Error('Los mocks de inventario no registran mermas.')
   },
   async reverse() {
     throw new Error('Los mocks de inventario no registran reversos.')
+  },
+  async registerReceipt() {
+    throw new Error('Los mocks de inventario no registran ingresos.')
+  },
+  async registerAdjustment() {
+    throw new Error('Los mocks de inventario no registran ajustes.')
   },
 }
 
@@ -263,4 +327,23 @@ export function formatInventoryQty(value: number, unit?: string): string {
 
 export function wasteOriginLabel(origin: WasteOrigin): string {
   return origin === 'PREPARATION' ? 'Preparación ya consumida' : 'Insumo en stock'
+}
+
+export function todayBusinessDate(fallback?: string): string {
+  if (fallback && /^\d{4}-\d{2}-\d{2}$/.test(fallback)) return fallback
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Lima',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+}
+
+export function newIdempotencyKey(prefix: string): string {
+  return crypto.randomUUID ? crypto.randomUUID() : `${prefix}-${Date.now()}`
+}
+
+export function parseInventoryNumber(value: string): number {
+  if (value.trim() === '') return Number.NaN
+  return Number(value)
 }
