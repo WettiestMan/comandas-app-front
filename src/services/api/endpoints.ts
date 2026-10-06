@@ -27,6 +27,8 @@ export const API_ENDPOINTS = {
   inventoryWastes: '/inventory/wastes',
   inventoryMeta: '/inventory/meta',
   inventoryMovementReverse: (id: string) => `/inventory/movements/${id}/reverse`,
+  inventoryReceipts: '/inventory/receipts',
+  inventoryAdjustments: '/inventory/adjustments',
   products: '/products',
   recipes: '/recipes',
   cashRegister: '/cash-register',

@@ -74,11 +74,23 @@ vi.mock('@/modules/inventory/services/inventory.service', async () => {
         categories: ['Carnes y Aves'],
         reasons: [{ value: 'CONSUMPTION', label: 'Consumo de preparación' }],
         wasteReasons: [{ id: '1', code: 'DET', name: 'Deterioro', requiresNote: false }],
+        adjustmentReasons: [{ id: '2', code: 'COUNT_DIFF', name: 'Diferencia de conteo' }],
+        suppliers: [{ id: '9', name: 'Distribuidora San Pedro' }],
+        receiptOrigins: [{ value: 'PURCHASE', label: 'Compra' }],
+        tracksLots: false,
+        supportsAttachments: false,
+        businessDate: '2026-10-02',
         ingredients: [{ id: '1', code: 'INS-0001', name: 'Lomo Fino de Res', unit: 'kg', stockCurrent: 22.4, averageCost: 42 }],
         consumptionSources: [],
         allowNegativeStock: false,
       }),
       registerWaste: async () => {
+        throw new Error('not used')
+      },
+      registerReceipt: async () => {
+        throw new Error('not used')
+      },
+      registerAdjustment: async () => {
         throw new Error('not used')
       },
     },
@@ -120,5 +132,16 @@ describe('InventoryPage', () => {
     renderInventory('?view=kardex')
     expect(await screen.findByText('Trazabilidad de movimientos')).toBeInTheDocument()
     expect((await screen.findAllByText('Consumo de preparación')).length).toBeGreaterThan(0)
+  })
+
+  it('shows the movement menu when the user can register receipts or adjustments', async () => {
+    useAuthStore.setState({
+      permissions: [PERMISSIONS.INVENTARIO_VER, PERMISSIONS.INVENTARIO_COMPRAS, PERMISSIONS.INVENTARIO_AJUSTAR],
+      roles: [{ id: 1, code: 'ALMACEN', name: 'Almacén' }],
+      user: { id: 1, name: 'Eduardo', email: 'almacen@restaurante.com' },
+      isAuthenticated: true,
+    } as never)
+    renderInventory()
+    expect(await screen.findByRole('button', { name: /Registrar movimiento/ })).toBeInTheDocument()
   })
 })

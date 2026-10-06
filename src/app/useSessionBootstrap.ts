@@ -7,9 +7,8 @@ import { storageService } from '@/services/storage/storage.service'
 import { useAuthStore } from '@/store/auth.store'
 
 /**
- * Runs once on app start: if a token was persisted from a previous session,
- * validates it against GET /auth/me and hydrates the store; otherwise leaves
- * the user logged out. `AuthGuard` shows a spinner while `isBootstrapping`.
+ * Restores the session before protected routes decide whether to redirect.
+ * Tabs without an access token can still recover a session through the refresh cookie.
  */
 export function useSessionBootstrap(): void {
   const isBootstrapping = useAuthStore((state) => state.isBootstrapping)
@@ -19,19 +18,29 @@ export function useSessionBootstrap(): void {
   const hasToken = Boolean(storageService.getItem(STORAGE_KEYS.accessToken))
 
   const { data, error, isFetched } = useQuery({
-    queryKey: queryKeys.auth.me,
-    queryFn: authService.me,
-    enabled: hasToken && isBootstrapping,
+    queryKey: queryKeys.auth.bootstrap,
+    queryFn: async () => {
+      if (hasToken) {
+        return { session: await authService.me(), token: undefined }
+      }
+
+      return authService.refreshToken()
+    },
+    enabled: isBootstrapping,
     retry: false,
   })
 
   useEffect(() => {
-    if (!isBootstrapping || !isFetched) {
+    if (!isBootstrapping) {
+      return
+    }
+
+    if (!isFetched) {
       return
     }
 
     if (data) {
-      setSession(data)
+      setSession(data.session, data.token)
     } else if (error) {
       clearSession()
     }

@@ -4,6 +4,9 @@ import { useSearchParams } from 'react-router-dom'
 import { Badge, Button, Can, Input, Modal, PageHeader, SearchInput, Select, Spinner, Table, Textarea } from '@/design-system'
 import { PERMISSIONS } from '@/constants/permissions'
 import { queryKeys } from '@/constants/queryKeys'
+import { AdjustmentModal } from '@/modules/inventory/components/AdjustmentModal'
+import { MovementMenu } from '@/modules/inventory/components/MovementMenu'
+import { ReceiptModal } from '@/modules/inventory/components/ReceiptModal'
 import { formatInventoryQty, inventoryService, wasteOriginLabel } from '@/modules/inventory/services/inventory.service'
 import type { InventoryView, KardexRow, RegisterWastePayload, StockLevel, WasteOrigin } from '@/modules/inventory/types/inventory.types'
 import { formatCurrency } from '@/utils/formatCurrency'
@@ -42,6 +45,8 @@ export function InventoryPage() {
   const [params, setParams] = useSearchParams()
   const view = (['stock', 'kardex', 'wastes'].includes(params.get('view') ?? '') ? params.get('view') : 'stock') as InventoryView
   const [wasteOpen, setWasteOpen] = useState(false)
+  const [receiptOpen, setReceiptOpen] = useState(false)
+  const [adjustmentOpen, setAdjustmentOpen] = useState(false)
 
   function setView(next: InventoryView) {
     const nextParams = new URLSearchParams(params)
@@ -62,9 +67,12 @@ export function InventoryPage() {
         title="Inventario y stock"
         description="Insumos · Movimientos · Mermas"
         actions={
-          <Can permission={PERMISSIONS.INVENTARIO_MERMAS}>
-            <Button onClick={() => setWasteOpen(true)}>+ Registrar merma</Button>
-          </Can>
+          <div className="inventory-header-actions">
+            <MovementMenu onReceipt={() => setReceiptOpen(true)} onAdjustment={() => setAdjustmentOpen(true)} />
+            <Can permission={PERMISSIONS.INVENTARIO_MERMAS}>
+              <Button onClick={() => setWasteOpen(true)}>+ Registrar merma</Button>
+            </Can>
+          </div>
         }
       />
       <div className="inventory-tabs" role="tablist" aria-label="Inventario">
@@ -83,6 +91,8 @@ export function InventoryPage() {
       {view === 'kardex' ? <KardexPanel /> : null}
       {view === 'wastes' ? <WastesPanel /> : null}
       <WasteModal open={wasteOpen} onClose={() => setWasteOpen(false)} />
+      <ReceiptModal open={receiptOpen} onClose={() => setReceiptOpen(false)} />
+      <AdjustmentModal open={adjustmentOpen} onClose={() => setAdjustmentOpen(false)} />
     </section>
   )
 }
