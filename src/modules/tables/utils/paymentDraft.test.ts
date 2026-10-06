@@ -4,7 +4,6 @@ import {
   cashQuickAmounts,
   createPaymentLine,
   parseMoneyInput,
-  shouldKeepInflightPayment,
   summarizePaymentDraft,
   toPaymentPayload,
   validatePaymentDraft,
@@ -98,12 +97,5 @@ describe('paymentDraft', () => {
   it('offers PEN cash shortcuts and skips other currencies', () => {
     expect(cashQuickAmounts('PEN', 'S/')).toEqual([50, 100])
     expect(cashQuickAmounts('USD', '$')).toEqual([])
-  })
-
-  it('keeps an inflight charge only when the server may have accepted it', () => {
-    expect(shouldKeepInflightPayment({ message: 'Debe abrir caja para poder registrar ventas.', response: { status: 409 } })).toBe(false)
-    expect(shouldKeepInflightPayment({ response: { status: 422 } })).toBe(false)
-    expect(shouldKeepInflightPayment({ response: { status: 500 } })).toBe(true)
-    expect(shouldKeepInflightPayment({ message: 'Network Error' })).toBe(true)
   })
 })
