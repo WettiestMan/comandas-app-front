@@ -1252,6 +1252,45 @@ export const tablesMockRepository = {
     return clone(db.accounts.filter((account) => account.sessionId === session.id))
   },
 
+  async discardAccount(accountId: string): Promise<Account> {
+    await wait()
+    await seedIfNeeded()
+    const account = requireFound(
+      db.accounts.find((row) => row.id === accountId),
+      'La cuenta no existe.',
+    )
+    if (account.isGeneral) {
+      throw new AppOperationError('La cuenta general no se puede descartar.')
+    }
+    if (account.status === 'PAID' || db.payments.some((payment) => payment.accountId === account.id)) {
+      throw new AppOperationError('No se puede descartar una cuenta que ya tiene pagos.')
+    }
+    const destination = requireFound(
+      db.accounts.find((row) => row.sessionId === account.sessionId && row.isGeneral),
+      'No existe una cuenta general para recuperar los productos.',
+    )
+
+    for (const allocation of db.allocations.filter((row) => row.accountId === account.id)) {
+      const existing = db.allocations.find(
+        (row) => row.accountId === destination.id && row.orderItemId === allocation.orderItemId,
+      )
+      if (existing) {
+        existing.quantity = money(existing.quantity + allocation.quantity)
+        existing.amount = money(existing.amount + allocation.amount)
+      } else {
+        allocation.accountId = destination.id
+      }
+    }
+    db.allocations = db.allocations.filter(
+      (row, index, rows) => row.accountId !== account.id && rows.indexOf(row) === index,
+    )
+    db.accounts = db.accounts.filter((row) => row.id !== account.id)
+
+    const ctx = await pricing()
+    recalcSession(account.sessionId, ctx)
+    return clone(destination)
+  },
+
   async generatePreBill(accountId: string): Promise<PreBill> {
     await wait()
     await seedIfNeeded()
@@ -1315,7 +1354,7 @@ export const tablesMockRepository = {
     const ctx = await pricing()
     recalcAccount(account, ctx)
     const created: Payment[] = []
-    let remaining = account.pendingBalance
+    const remaining = account.pendingBalance
     let applied = 0
 
     for (const line of payload.lines) {

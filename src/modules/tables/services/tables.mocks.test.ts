@@ -8,6 +8,33 @@ describe('tables operational mock', () => {
     resetTablesMocks()
   })
 
+  it('discards an unused secondary account', async () => {
+    const tables = await tablesMockRepository.listTables()
+    const free = tables.find((table) => table.status === 'AVAILABLE')
+    if (!free) throw new Error('expected a free table')
+
+    const opened = await tablesMockRepository.openTable({
+      tableId: free.id,
+      dinerCount: 2,
+      waiterId: 'waiter-1',
+      waiterName: 'Juan Pérez',
+      notes: '',
+      serviceMode: 'AS_READY',
+    })
+    if (!opened.session) throw new Error('expected session')
+
+    const extra = await tablesMockRepository.createAccount({
+      sessionId: opened.session.id,
+      name: 'Cuenta temporal',
+      dinerCount: 1,
+    })
+    const general = await tablesMockRepository.discardAccount(extra.id)
+    const service = await tablesMockRepository.getService(free.id)
+
+    expect(general.isGeneral).toBe(true)
+    expect(service.accounts.some((account) => account.id === extra.id)).toBe(false)
+  })
+
   it(
     'opens a free table, creates a general account and sends a command',
     async () => {
