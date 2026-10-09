@@ -15,15 +15,20 @@ export function CreateAccountModal({ open, loading, onClose, onSubmit }: CreateA
     defaultValues: { name: '', dinerCount: 1 },
   })
 
+  function discardAndClose() {
+    form.reset({ name: '', dinerCount: 1 })
+    onClose()
+  }
+
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={discardAndClose}
       title="Nueva cuenta"
       description="Se usará para agrupar consumos de esta mesa. Luego puedes mover productos."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={loading}>
+          <Button variant="secondary" onClick={discardAndClose} disabled={loading}>
             Cancelar
           </Button>
           <Button
