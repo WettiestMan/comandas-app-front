@@ -42,7 +42,7 @@ describe('useSessionBootstrap', () => {
     vi.clearAllMocks()
   })
 
-  it('refreshes the session cookie when no access token exists', async () => {
+  it('finishes bootstrap unauthenticated when refresh fails', async () => {
     vi.mocked(authService.refreshToken).mockRejectedValue(new Error('No refresh cookie'))
 
     renderHook(() => useSessionBootstrap(), { wrapper: createWrapper() })

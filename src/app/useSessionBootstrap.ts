@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { queryKeys } from '@/constants/queryKeys'
 import { STORAGE_KEYS } from '@/constants/storageKeys'
 import { authService } from '@/modules/auth/services/auth.service'
-import { storageService } from '@/services/storage/storage.service'
+import { sessionStorageService } from '@/services/storage/storage.service'
 import { useAuthStore } from '@/store/auth.store'
 
 /**
@@ -15,7 +15,7 @@ export function useSessionBootstrap(): void {
   const setSession = useAuthStore((state) => state.setSession)
   const clearSession = useAuthStore((state) => state.clearSession)
   const finishBootstrap = useAuthStore((state) => state.finishBootstrap)
-  const hasToken = Boolean(storageService.getItem(STORAGE_KEYS.accessToken))
+  const hasToken = Boolean(sessionStorageService.getItem(STORAGE_KEYS.accessToken))
 
   const { data, error, isFetched } = useQuery({
     queryKey: queryKeys.auth.bootstrap,

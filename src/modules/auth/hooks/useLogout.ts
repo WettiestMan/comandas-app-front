@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { queryClient } from '@/app/queryClient'
 import { ROUTES } from '@/constants/routes'
@@ -8,7 +8,26 @@ import { useAuthStore } from '@/store/auth.store'
 import { useNotificationStore } from '@/store/notification.store'
 import { useRestaurantStore } from '@/store/restaurant.store'
 
-const logoutSignal = new BroadcastChannel('logout');
+const LOGOUT_CHANNEL = 'logout'
+
+function clearLocalSession(): void {
+  authService.invalidatePendingRefresh()
+  useAuthStore.getState().clearSession()
+  useRestaurantStore.getState().clearRestaurantContext()
+  useNotificationStore.getState().clear()
+  queryClient.clear()
+  websocketClient.disconnect()
+}
+
+function broadcastLogout(): void {
+  if (typeof BroadcastChannel === 'undefined') {
+    return
+  }
+
+  const channel = new BroadcastChannel(LOGOUT_CHANNEL)
+  channel.postMessage('logout')
+  channel.close()
+}
 
 /**
  * Centralized logout flow: calls the backend (best-effort), then clears every
@@ -17,41 +36,51 @@ const logoutSignal = new BroadcastChannel('logout');
  */
 export function useLogout() {
   const navigate = useNavigate()
-  const clearSession = useAuthStore((state) => state.clearSession)
-  const clearRestaurantContext = useRestaurantStore((state) => state.clearRestaurantContext)
-  const clearNotifications = useNotificationStore((state) => state.clear)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
-
-  const doLogout = () => {
-    clearSession()
-    clearRestaurantContext()
-    clearNotifications()
-    queryClient.clear()
-    websocketClient.disconnect()
-    setIsLoggingOut(false)
-    void navigate(ROUTES.login, { replace: true }) 
-  }
-
-  logoutSignal.onmessage = (event) => {
-    if (event.data === 'logout') {
-      doLogout()
-    }
-  }
 
   const logout = useCallback(() => {
     setIsLoggingOut(true)
+    authService.invalidatePendingRefresh()
+    const logoutRequest = authService.logout().catch(() => {
+      // The user must be logged out locally even if the API call fails
+      // (network error, already-expired token, etc.).
+    })
+    broadcastLogout()
 
-    void authService
-      .logout()
-      .catch(() => {
-        // The user must be logged out locally even if the API call fails
-        // (network error, already-expired token, etc.).
-      })
-      .finally(() => {
-        logoutSignal.postMessage('logout')
-        doLogout()
-      })
-  }, [clearSession, clearRestaurantContext, clearNotifications, navigate])
+    void logoutRequest.finally(() => {
+      clearLocalSession()
+      setIsLoggingOut(false)
+      void navigate(ROUTES.login, { replace: true })
+    })
+  }, [navigate])
 
   return { logout, isLoggingOut }
+}
+
+export function LogoutBroadcastListener() {
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') {
+      return
+    }
+
+    const channel = new BroadcastChannel(LOGOUT_CHANNEL)
+    const handleMessage = (event: MessageEvent<unknown>) => {
+      if (event.data !== 'logout') {
+        return
+      }
+
+      clearLocalSession()
+      void import('@/app/router').then(({ router }) =>
+        router.navigate(ROUTES.login, { replace: true }),
+      )
+    }
+
+    channel.addEventListener('message', handleMessage)
+    return () => {
+      channel.removeEventListener('message', handleMessage)
+      channel.close()
+    }
+  }, [])
+
+  return null
 }
