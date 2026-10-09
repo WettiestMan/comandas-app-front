@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/constants/queryKeys'
 import { tablesService } from '@/modules/tables/services/tables.service'
@@ -29,14 +30,14 @@ export function useWaitersQuery() {
 
 export function useInvalidateTable(tableId?: string) {
   const queryClient = useQueryClient()
-  return async () => {
+  return useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: queryKeys.tables.all })
     await queryClient.invalidateQueries({ queryKey: queryKeys.kitchen.pass })
     await queryClient.invalidateQueries({ queryKey: queryKeys.kitchen.board })
     if (tableId) {
       await queryClient.invalidateQueries({ queryKey: queryKeys.tables.service(tableId) })
     }
-  }
+  }, [queryClient, tableId])
 }
 
 export function useOpenTableMutation(tableId: string) {

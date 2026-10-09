@@ -55,6 +55,7 @@ export function TableSplitPage() {
       <div className="tables-panel">
         <h2 className="tables-panel__title">Dividir cuenta</h2>
         <SplitAccountPanel
+          key={sourceId}
           accounts={snapshot.accounts}
           items={items}
           sourceAccountId={sourceId}

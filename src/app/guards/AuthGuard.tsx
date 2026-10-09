@@ -12,8 +12,7 @@ export function AuthGuard() {
   const { isAuthenticated, isBootstrapping } = useAuth()
   const location = useLocation()
 
-  // Wait for GET /auth/me to resolve before deciding — otherwise a page
-  // refresh would always bounce an already-authenticated user to /login.
+  // Wait for startup session restoration before deciding whether to redirect.
   if (isBootstrapping) {
     return (
       <div className="route-fallback">
