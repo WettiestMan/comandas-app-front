@@ -204,6 +204,17 @@
     color: var(--color-danger);
 }
 
+.cash-history__filters {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: end;
+    gap: 0.75rem;
+}
+
+.cash-history__filters > * {
+    min-width: 0;
+}
+
 .cash-history-details {
     display: grid;
     gap: 1rem;
@@ -263,9 +274,17 @@
     gap: 1rem;
 }
 
+.cash-history-print {
+    display: none;
+}
+
 @media (max-width: 800px) {
     .cash-status-grid, .cash-closing {
         grid-template-columns: 1fr;
+    }
+
+    .cash-history__filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .cash-card--active {
@@ -277,8 +296,266 @@
     }
 }
 
+@media print {
+    body * {
+        visibility: hidden;
+    }
+
+    .cash-history-print,
+    .cash-history-print * {
+        visibility: visible;
+    }
+
+    .cash-history-print {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        padding: 1.5rem;
+        background: #fff;
+        color: #0f172a;
+        font: 10pt/1.4 Arial, sans-serif;
+    }
+
+    .ds-modal__overlay,
+    .ds-modal__header,
+    .ds-modal__footer,
+    .ds-modal__close {
+        display: none !important;
+    }
+
+    .ds-modal {
+        position: static;
+        display: block;
+        padding: 0;
+    }
+
+    .ds-modal__panel {
+        position: static;
+        width: 100%;
+        max-height: none;
+        display: block;
+        overflow: visible;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .ds-modal__body {
+        padding: 0;
+        overflow: visible;
+    }
+
+    .cash-history-print__header,
+    .cash-history-print__header > dl,
+    .cash-history-print__summary,
+    .cash-history-print__amounts > div,
+    .cash-history-print__sale > header,
+    .cash-history-print__payments > li,
+    .cash-history-print__payments li > dl {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .cash-history-print__header {
+        align-items: flex-start;
+        padding-bottom: 1rem;
+        border-bottom: 2px solid #0f172a;
+    }
+
+    .cash-history-print__header h1,
+    .cash-history-print__header p,
+    .cash-history-print__sale h3,
+    .cash-history-print__sale p {
+        margin: 0;
+    }
+
+    .cash-history-print__header h1 {
+        margin-bottom: .25rem;
+        font-size: 1.5rem;
+    }
+
+    .cash-history-print__header p,
+    .cash-history-print__header dt,
+    .cash-history-print__section > p,
+    .cash-history-print__sale header p,
+    .cash-history-print__payments span {
+        color: #475569;
+    }
+
+    .cash-history-print__eyebrow {
+        margin-bottom: .25rem !important;
+        color: #64748b !important;
+        font-size: .75rem;
+        font-weight: 700;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
+
+    .cash-history-print__header dl,
+    .cash-history-print__summary,
+    .cash-history-print__amounts,
+    .cash-history-print__sale-meta,
+    .cash-history-print__payments dl {
+        margin: 0;
+    }
+
+    .cash-history-print__header dl {
+        flex-direction: column;
+        gap: .35rem;
+        text-align: right;
+    }
+
+    .cash-history-print__header dd,
+    .cash-history-print__summary dd,
+    .cash-history-print__amounts dd,
+    .cash-history-print__sale-meta dd,
+    .cash-history-print__payments dd {
+        margin: 0;
+        font-weight: 700;
+        overflow-wrap: anywhere;
+    }
+
+    .cash-history-print__section {
+        margin-top: 1.25rem;
+    }
+
+    .cash-history-print__section h2 {
+        margin: 0 0 .65rem;
+        padding-bottom: .35rem;
+        border-bottom: 1px solid #cbd5e1;
+        font-size: 1rem;
+    }
+
+    .cash-history-print__summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: .75rem;
+    }
+
+    .cash-history-print__summary > div {
+        display: grid;
+        gap: .2rem;
+        padding: .6rem;
+        border: 1px solid #e2e8f0;
+        border-radius: .4rem;
+    }
+
+    .cash-history-print__summary dt,
+    .cash-history-print__amounts dt,
+    .cash-history-print__sale-meta dt,
+    .cash-history-print__payments dt {
+        color: #64748b;
+        font-size: .75rem;
+    }
+
+    .cash-history-print__amounts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .35rem 1rem;
+    }
+
+    .cash-history-print__amounts > div {
+        padding-bottom: .25rem;
+        border-bottom: 1px dotted #cbd5e1;
+    }
+
+    .cash-history-print__amounts > p {
+        margin: 0;
+    }
+
+    .cash-history-print__sales {
+        display: grid;
+        gap: .8rem;
+    }
+
+    .cash-history-print__sale {
+        padding: .75rem;
+        border: 1px solid #cbd5e1;
+        border-radius: .5rem;
+        break-inside: avoid;
+    }
+
+    .cash-history-print__sale > header {
+        align-items: flex-start;
+        padding-bottom: .5rem;
+        border-bottom: 1px dashed #cbd5e1;
+    }
+
+    .cash-history-print__sale h3 {
+        font-size: .95rem;
+    }
+
+    .cash-history-print__sale > header > strong {
+        white-space: nowrap;
+    }
+
+    .cash-history-print__sale-meta {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: .5rem .75rem;
+        padding: .6rem 0;
+    }
+
+    .cash-history-print__sale-meta > div {
+        min-width: 0;
+    }
+
+    .cash-history-print__sale-meta dd {
+        overflow-wrap: anywhere;
+    }
+
+    .cash-history-print__sale h4 {
+        margin: .25rem 0 .4rem;
+        font-size: .8rem;
+    }
+
+    .cash-history-print__payments {
+        display: grid;
+        gap: .35rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .cash-history-print__payments > li {
+        align-items: flex-start;
+        padding: .4rem 0;
+        border-top: 1px dotted #cbd5e1;
+    }
+
+    .cash-history-print__payments li > div:first-child {
+        display: grid;
+        gap: .1rem;
+    }
+
+    .cash-history-print__payments li > dl {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    .cash-history-print__payments li > dl > div {
+        display: grid;
+        text-align: right;
+    }
+
+    .cash-history-print__section,
+    .cash-history-print__sale,
+    .cash-history-print__payments > li {
+        page-break-inside: avoid;
+    }
+
+    @page {
+        margin: 12mm;
+    }
+}
+
 @media (max-width: 540px) {
     .cash-count-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .cash-history__filters {
         grid-template-columns: 1fr;
     }
 

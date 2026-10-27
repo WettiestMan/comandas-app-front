@@ -120,7 +120,7 @@ export function CashHistory() {
                 {users.isError ? (
                     <p className="cash-feedback cash-feedback--error">{getErrorMessage(users.error)}</p>
                 ) : null}
-                <div className="flex flex-row gap-1">
+                <div className="cash-history__filters">
                     <Input
                         label="Desde"
                         type="date"
@@ -145,17 +145,6 @@ export function CashHistory() {
                             }))
                         }
                     />
-                    <Checkbox
-                        label="Mostrar solo cajas con diferencias"
-                        checked={params.differences_only ?? false}
-                        onChange={(event) =>
-                            setParams((current) => ({
-                                ...current,
-                                differences_only: event.target.checked,
-                                page: 1,
-                            }))
-                        }
-                    />
                     <Select
                         label="Cajero"
                         value={params.cashier_id?.toString() ?? ''}
@@ -171,6 +160,17 @@ export function CashHistory() {
                             setParams((current) => ({
                                 ...current,
                                 cashier_id: event.target.value || undefined,
+                                page: 1,
+                            }))
+                        }
+                    />
+                    <Checkbox
+                        label="Mostrar solo cajas con diferencias"
+                        checked={params.differences_only ?? false}
+                        onChange={(event) =>
+                            setParams((current) => ({
+                                ...current,
+                                differences_only: event.target.checked,
                                 page: 1,
                             }))
                         }
