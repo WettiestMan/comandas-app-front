@@ -93,13 +93,13 @@ describe('Admin login flow (simulated, no backend)', () => {
 
     // Sidebar renders every module because the ADMIN mock has all permissions.
     const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
-    for (const label of ['Dashboard', 'Mesas', 'Pedidos', 'Caja', 'Usuarios', 'Configuración']) {
+    for (const label of ['Dashboard', 'Mesas', 'Cocina', 'Caja', 'Usuarios', 'Configuración']) {
       expect(within(nav).getByText(label)).toBeInTheDocument()
     }
 
     // Dashboard quick-access grid is also fully visible for the admin.
     await waitFor(() => {
-      expect(screen.getByText('12 Módulos Disponibles')).toBeInTheDocument()
+      expect(screen.getByText('10 Módulos Disponibles')).toBeInTheDocument()
     })
   })
 })
