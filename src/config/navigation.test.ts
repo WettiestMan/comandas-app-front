@@ -45,17 +45,13 @@ describe('filterNavigationForUser', () => {
     expect(visible.some((item) => item.key === 'dashboard')).toBe(true)
   })
 
-  it('exposes kitchen children for KDS, coordination and dispatch', () => {
+  it('exposes the preparation and handoff kitchen children', () => {
     const kitchen = navigationConfig.find((item) => item.key === 'kitchen')
-    expect(kitchen?.children?.map((item) => item.key)).toEqual([
-      'kitchen-kds',
-      'kitchen-coordination',
-      'kitchen-dispatch',
-    ])
+    expect(kitchen?.children?.map((item) => item.key)).toEqual(['kitchen-prep', 'kitchen-pass'])
 
     const visible = filterNavigationForUser(navigationConfig, [PERMISSIONS.KDS_VER], [])
     const kitchenNav = visible.find((item) => item.key === 'kitchen')
-    expect(kitchenNav?.children).toHaveLength(3)
+    expect(kitchenNav?.children).toHaveLength(2)
   })
 
   it('sorts the result by the configured order', () => {

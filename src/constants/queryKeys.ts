@@ -48,6 +48,7 @@ export const queryKeys = {
   },
   cashRegister: {
     current: ['cash-register', 'current'] as const,
+    closedSessions: (page: number, perPage: number) => ['cash-register', 'closed-sessions', page, perPage] as const,
   },
   sales: {
     all: ['sales'] as const,
