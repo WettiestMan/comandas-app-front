@@ -61,7 +61,7 @@ describe('SettingsTablesPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Guardar ambiente' }))
 
     expect(await screen.findByText('Ambiente guardado.')).toBeInTheDocument()
-    expect(screen.getByText('Patio')).toBeInTheDocument()
+    expect(await screen.findByText('Patio')).toBeInTheDocument()
   }, 15_000)
 
   it('toggles a table out of service', async () => {
